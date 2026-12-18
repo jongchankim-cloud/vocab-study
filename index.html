@@ -253,6 +253,29 @@
   .sync-dot.busy{background:var(--accent-ink);animation:pulse 1s infinite}
   @keyframes pulse{50%{opacity:.3}}
 
+  /* ---------- 레벨 테스트 ---------- */
+  .lt-rules{margin:4px 0 18px 18px;font-size:14.5px;line-height:1.75;color:var(--ink)}
+  .lt-rules li{margin-bottom:4px}
+  .lt-go{display:block;width:100%;background:var(--accent-ink);color:#fff;border-radius:12px;padding:15px;font-weight:800;font-size:16px}
+  .lt-go:disabled{opacity:.5;cursor:default}
+  .lt-top{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:var(--ink-soft);margin-bottom:8px}
+  .lt-clock{font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .lt-clock.low{color:var(--wrong)}
+  .lt-word{font-size:32px;font-weight:800;text-align:center;margin:10px 0 4px;word-break:break-word;line-height:1.25}
+  #ltOpts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  @media(max-width:560px){#ltOpts{grid-template-columns:1fr}}
+  #ltOpts .opt{margin:0;word-break:keep-all}
+  #ltOpts .opt.picked{border-color:var(--accent-ink);background:var(--accent-soft)}
+  /* 휴대폰은 누른 자리에 hover 가 남아 다음 문제의 같은 자리 보기가 골라진 것처럼 보인다 */
+  @media (hover:none){#ltOpts .opt:hover:not(:disabled):not(.picked){border-color:var(--line);background:var(--card)}}
+  .lt-idk{display:block;width:100%;border:1px dashed var(--line);border-radius:12px;padding:13px;font-size:15px;color:var(--ink-soft);background:var(--card)}
+  .lt-idk:hover:not(:disabled){border-color:var(--ink-soft);color:var(--ink)}
+  .lt-note{min-height:20px;margin-top:10px;text-align:center;font-size:13.5px;color:var(--wrong);font-weight:600}
+  .lt-end{display:block;margin:18px auto 0;font-size:13px;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
+  .lt-done{text-align:center;padding:26px 10px}
+  .lt-done .big{font-size:44px;margin-bottom:6px}
+  .lt-done p{color:var(--ink-soft);line-height:1.7}
+
   /* ---------- 지문 공부 ---------- */
   .psg-empty{font-size:14px;color:var(--ink-soft);line-height:1.7;text-align:center;padding:24px 8px}
   .psg-tip{font-size:12.5px;color:var(--ink-soft);margin-bottom:14px}
@@ -382,6 +405,7 @@
     <button class="tab-btn active" id="tabVocab">단어 공부</button>
     <button class="tab-btn" id="tabPassage">지문 공부</button>
     <button class="tab-btn" id="tabGrammar">어법 공부</button>
+    <button class="tab-btn" id="tabLevel">레벨 테스트</button>
   </div>
 </header>
 
@@ -629,6 +653,46 @@
     <div class="panel hidden" id="gramResList"></div>
   </section>
 
+  <!-- ============ SCREEN: 레벨 테스트 (입반 테스트) ============ -->
+  <section id="screen-lt" class="hidden">
+    <div id="ltIntro" class="hidden">
+      <h1 class="title">단어 레벨 테스트</h1>
+      <p class="subtitle">지금 실력에 맞는 단계를 찾는 테스트예요.</p>
+      <div class="panel">
+        <ul class="lt-rules">
+          <li>문제 <b id="ltTotal">100</b>개 · <b id="ltMin">15</b>분 · 보기 <b id="ltNch">8</b>개 중에서 알맞은 뜻 고르기</li>
+          <li>맞히면 점점 어려운 단어가, 틀리면 쉬운 단어가 나와요. 어려워져도 당황하지 마세요.</li>
+          <li>모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요.</li>
+          <li>맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요.</li>
+          <li>시작하면 시계가 멈추지 않아요. 창이 닫혀도 시간 안에 다시 들어오면 이어서 풀 수 있어요.</li>
+          <li>테스트는 <b>한 번만</b> 볼 수 있어요.</li>
+        </ul>
+        <button class="lt-go" id="ltStart">시작하기</button>
+        <p class="lt-note" id="ltStartNote"></p>
+      </div>
+    </div>
+    <div id="ltTest" class="hidden">
+      <div class="stage">
+        <div class="lt-top"><span id="ltCounter"></span><span>남은 시간 <span class="lt-clock" id="ltClock"></span></span></div>
+        <div class="progress"><i id="ltBar"></i></div>
+        <div class="lt-word" id="ltWord"></div>
+        <div class="quiz-prompt">알맞은 뜻을 고르세요</div>
+        <div id="ltOpts"></div>
+        <button class="lt-idk" id="ltIdk">잘 모르겠어요</button>
+        <p class="lt-note" id="ltNote"></p>
+        <button class="lt-end" id="ltEnd">테스트 끝내기</button>
+      </div>
+    </div>
+    <div id="ltDone" class="hidden">
+      <div class="panel lt-done">
+        <div class="big">🎉</div>
+        <h1 class="title" style="font-size:24px">단어 레벨 테스트를 마쳤어요</h1>
+        <p id="ltDoneMsg"></p>
+      </div>
+    </div>
+    <div id="ltMsg" class="hidden"><div class="panel"><p class="psg-empty" id="ltMsgText"></p></div></div>
+  </section>
+
   <footer>능률VOCA 단어 학습 · 모바일에서도 잘 작동합니다 · <span id="verTag"></span></footer>
   <div id="verBanner" class="hidden" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink,#333);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99;display:flex;gap:12px;align-items:center">
     새 버전이 나왔어요
@@ -660,7 +724,7 @@ const STRICT_ROSTER = false;
    (실제로 즐겨찾기 버튼이 그렇게 안 보인 적이 있다). 그래서
    1) 화면 아래에 버전을 항상 보여 주고
    2) 접속할 때 서버의 최신 버전을 캐시 없이 확인해서, 다르면 새로고침을 권한다. */
-const APP_VER = "2026-12-05-1";
+const APP_VER = "2026-12-18-1";
 document.addEventListener("DOMContentLoaded", ()=>{
   const t=document.getElementById("verTag"); if(t) t.textContent="v"+APP_VER;
   if(location.protocol!=="http:" && location.protocol!=="https:") return;  // 파일로 열면 검사 불가
@@ -4792,10 +4856,10 @@ const state = {
 };
 
 const $ = id => document.getElementById(id);
-const screens = ["login","home","day","mode","flash","quiz","result","list","psglist","passage","gramlist","gram","gramres"];
+const screens = ["login","home","day","mode","flash","quiz","result","list","psglist","passage","gramlist","gram","gramres","lt"];
 function show(name){
   screens.forEach(s=>$("screen-"+s).classList.toggle("hidden", s!==name));
-  if(!["psglist","passage","gramlist","gram","gramres","login"].includes(name)) setGoUrl();
+  if(!["psglist","passage","gramlist","gram","gramres","lt","login"].includes(name)) setGoUrl();
   curScreen=name; armBack();
   window.scrollTo(0,0);
 }
@@ -6605,6 +6669,9 @@ async function enterApp(data,key,name,btn){
       if(pid&&list.includes(pid)) openPassage(g,list.indexOf(pid));
       else openPsgGroup(g);
     });
+  } else if(params.get("go")==="leveltest"){
+    setTab("level");
+    openLevelTest();
   } else if(params.get("go")==="grammar"){
     setTab("grammar");
     const g=params.get("g");
@@ -7228,16 +7295,119 @@ $("gramResWrong").onclick=()=>beginGram(gram.qs.filter(q=>q.done&&q.got<q.k).map
 $("gramResAgain").onclick=()=>beginGram(buildGramQs(gram.rows));
 $("gramResSetup").onclick=()=>openGramGroup(gram.group);
 
+/* ---------- 레벨 테스트 (입반 테스트) ----------
+   채점은 서버가 한다 (supabase/migrations/20261218_1_레벨테스트.sql).
+   화면에는 단어와 보기만 오고 정답 위치는 오지 않는다. 맞았는지도 알려 주지 않는다.
+   시계는 서버의 마감 시각 기준 — 창을 닫았다 와도 시간 안이면 보던 문제부터 이어서 푼다.
+   주소에 ?go=leveltest 를 붙이면 입장하자마자 이 화면이 열린다 (상담실 태블릿 · QR). */
+const lt={v:null, timer:null, endAt:0, busy:false};
+async function ltRpc(fn,args){
+  const {data,error}=await sb.rpc(fn,{p_key:student.key,...args});
+  if(error) throw error;
+  return data;
+}
+function ltPane(id){ ["ltIntro","ltTest","ltDone","ltMsg"].forEach(p=>$(p).classList.toggle("hidden",p!==id)); }
+function ltMsg(html){ ltStopClock(); ltPane("ltMsg"); $("ltMsgText").innerHTML=html; }
+async function openLevelTest(){
+  setGoUrl("leveltest");
+  show("lt");
+  ltMsg("불러오는 중…");
+  if(!sb||!student.key){
+    ltMsg("이번 접속은 기록을 저장할 수 없어서 레벨 테스트를 볼 수 없어요.<br>로그아웃한 뒤 이름과 PIN으로 다시 들어와 주세요.");
+    return;
+  }
+  try{ ltRender(await ltRpc("lt_state",{p_section:"word"})); }
+  catch(e){ console.warn("레벨 테스트 불러오기 실패",e); ltMsg("레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
+}
+function ltRender(v){
+  lt.v=v;
+  if(!v){ ltMsg("입장 정보를 확인하지 못했어요. 로그아웃한 뒤 다시 들어와 주세요."); return; }
+  if(v.status==="none"){
+    ltStopClock(); ltPane("ltIntro");
+    $("ltTotal").textContent=v.total; $("ltMin").textContent=v.minutes; $("ltNch").textContent=v.n_choices||8;
+    $("ltStart").disabled=false; $("ltStartNote").textContent="";
+    return;
+  }
+  if(v.status==="done"){
+    ltStopClock(); ltPane("ltDone");
+    $("ltDoneMsg").innerHTML=`${v.n_done} / ${v.total} 문제를 풀었어요. 수고했어요!<br>결과는 선생님이 알려 주실 거예요.`;
+    return;
+  }
+  if(v.status!=="active"||!v.q){ ltMsg("레벨 테스트가 아직 준비되지 않았어요. 선생님께 말씀해 주세요."); return; }
+  ltPane("ltTest");
+  lt.endAt=Date.now()+v.remain*1000;
+  ltTick();
+  if(!lt.timer) lt.timer=setInterval(ltTick,500);
+  $("ltCounter").textContent=`${v.n_done+1} / ${v.total}`;
+  $("ltBar").style.width=(v.n_done/v.total*100)+"%";
+  $("ltWord").textContent=v.q.word;
+  const box=$("ltOpts"); box.innerHTML="";
+  v.q.opts.forEach((o,i)=>{
+    const b=document.createElement("button");
+    b.className="opt"; b.textContent=o;
+    b.onclick=()=>ltPick(i,b);
+    box.appendChild(b);
+  });
+  $("ltIdk").disabled=false; $("ltNote").textContent="";
+  window.scrollTo(0,0);
+}
+function ltStopClock(){ if(lt.timer){ clearInterval(lt.timer); lt.timer=null; } }
+function ltTick(){
+  if(curScreen!=="lt"||!lt.v||lt.v.status!=="active"){ ltStopClock(); return; }   // 다른 화면이면 서버가 알아서 마감한다
+  const ms=lt.endAt-Date.now(), left=Math.max(0,Math.ceil(ms/1000));
+  const c=$("ltClock");
+  c.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+  c.classList.toggle("low",left<=60);
+  if(ms<=0){
+    ltStopClock();
+    ltRpc("lt_finish",{p_sid:lt.v.sid}).then(ltRender,e=>{ console.warn(e); openLevelTest(); });
+  }
+}
+async function ltPick(i,btn){
+  if(lt.busy||!lt.v||lt.v.status!=="active") return;
+  lt.busy=true;
+  $("ltOpts").querySelectorAll(".opt").forEach(b=>b.disabled=true); $("ltIdk").disabled=true;
+  if(btn) btn.classList.add("picked");
+  try{
+    const v=await ltRpc("lt_answer",{p_sid:lt.v.sid,p_seq:lt.v.q.seq,p_pick:i});
+    if(v) ltRender(v); else await openLevelTest();   // 선생님이 응시를 지웠거나 다시 응시로 바꿨을 때
+  }catch(e){
+    console.warn("레벨 테스트 답 저장 실패",e);
+    if(btn) btn.classList.remove("picked");
+    $("ltOpts").querySelectorAll(".opt").forEach(b=>b.disabled=false); $("ltIdk").disabled=false;
+    $("ltNote").textContent="저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+  }
+  lt.busy=false;
+}
+$("ltIdk").onclick=()=>ltPick(-1,null);
+$("ltStart").onclick=async()=>{
+  const b=$("ltStart"); b.disabled=true; $("ltStartNote").textContent="";
+  try{ ltRender(await ltRpc("lt_start",{p_section:"word"})); }
+  catch(e){ console.warn(e); b.disabled=false; $("ltStartNote").textContent="시작하지 못했어요. 잠시 뒤에 다시 눌러 주세요."; }
+};
+$("ltEnd").onclick=async()=>{
+  const v=lt.v; if(!v||v.status!=="active"||lt.busy) return;
+  const left=v.total-v.n_done;
+  if(!confirm(`아직 ${left}문제가 남았어요. 테스트를 끝낼까요?\n끝내면 다시 볼 수 없어요.`)) return;
+  try{ ltRender(await ltRpc("lt_finish",{p_sid:v.sid})); }catch(e){ console.warn(e); $("ltNote").textContent="끝내지 못했어요. 다시 눌러 주세요."; }
+};
+// 휴대폰에서 다른 앱에 갔다 오면 시계가 밀릴 수 있어 서버 시각으로 다시 맞춘다
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden && curScreen==="lt" && lt.v && lt.v.status==="active" && !lt.busy) openLevelTest();
+});
+
 /* 헤더 탭: 같은 페이지 안에서 바뀐다 (점수 확인은 성적 사이트 링크) */
 function setTab(name){
   $("tabVocab").classList.toggle("active", name==="vocab");
   $("tabPassage").classList.toggle("active", name==="passage");
   $("tabGrammar").classList.toggle("active", name==="grammar");
-  $("pageName").textContent = {passage:"지문 공부", grammar:"어법 공부"}[name] || "단어 공부";   // 헤더 제목도 탭에 맞춘다
+  $("tabLevel").classList.toggle("active", name==="level");
+  $("pageName").textContent = {passage:"지문 공부", grammar:"어법 공부", level:"레벨 테스트"}[name] || "단어 공부";   // 헤더 제목도 탭에 맞춘다
 }
 $("tabVocab").onclick=()=>{ if(student.name){ setTab("vocab"); show("home"); } };
 $("tabPassage").onclick=()=>{ if(student.name){ setTab("passage"); openPassageHome(); } };
 $("tabGrammar").onclick=()=>{ if(student.name){ setTab("grammar"); openGramHome(); } };
+$("tabLevel").onclick=()=>{ if(student.name){ setTab("level"); openLevelTest(); } };
 
 /* 세션 확인 — 성적 사이트 도메인/vocab-study/ 로 서비스되므로 로그인 쿠키가 자동으로 붙는다.
    200 이면 이미 로그인된 상태, 401 이면 로그인 폼을 보여 준다. PIN 은 어디에도 저장하지 않는다. */
