@@ -268,6 +268,7 @@
   #ltOpts .opt.picked{border-color:var(--accent-ink);background:var(--accent-soft)}
   /* 휴대폰은 누른 자리에 hover 가 남아 다음 문제의 같은 자리 보기가 골라진 것처럼 보인다 */
   @media (hover:none){#ltOpts .opt:hover:not(:disabled):not(.picked){border-color:var(--line);background:var(--card)}}
+  #ltOpts.fresh .opt:hover:not(:disabled):not(.picked){border-color:var(--line);background:var(--card)}   /* 새 문제: 마우스를 움직이기 전까지 */
   .lt-idk{display:block;width:100%;border:1px dashed var(--line);border-radius:12px;padding:13px;font-size:15px;color:var(--ink-soft);background:var(--card)}
   .lt-idk:hover:not(:disabled){border-color:var(--ink-soft);color:var(--ink)}
   .lt-note{min-height:20px;margin-top:10px;text-align:center;font-size:13.5px;color:var(--wrong);font-weight:600}
@@ -663,6 +664,7 @@
           <li>문제 <b id="ltTotal">100</b>개 · <b id="ltMin">15</b>분 · 보기 <b id="ltNch">8</b>개 중에서 알맞은 뜻 고르기</li>
           <li>맞히면 점점 어려운 단어가, 틀리면 쉬운 단어가 나와요. 어려워져도 당황하지 마세요.</li>
           <li>모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요.</li>
+          <li><b>pupil(학생x)</b>처럼 단어 옆에 <b>(…x)</b>가 있으면, 그 뜻 말고 <b>다른 뜻</b>을 고르세요.</li>
           <li>맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요.</li>
           <li>시작하면 시계가 멈추지 않아요. 창이 닫혀도 시간 안에 다시 들어오면 이어서 풀 수 있어요.</li>
           <li>테스트는 <b>한 번만</b> 볼 수 있어요.</li>
@@ -7342,6 +7344,8 @@ function ltRender(v){
   $("ltBar").style.width=(v.n_done/v.total*100)+"%";
   $("ltWord").textContent=v.q.word;
   const box=$("ltOpts"); box.innerHTML="";
+  box.classList.add("fresh");                                         // 앞 문제를 누른 자리에 hover 가 남지 않게
+  box.addEventListener("mousemove",()=>box.classList.remove("fresh"),{once:true});
   v.q.opts.forEach((o,i)=>{
     const b=document.createElement("button");
     b.className="opt"; b.textContent=o;
@@ -7428,6 +7432,13 @@ async function initSession(){
 }
 
 /* ---------- init ---------- */
+// 레벨 테스트 주소(?go=leveltest)로 들어온 학생은 아직 등록 전일 수 있어 입장 화면 문구를 바꾼다
+if(new URLSearchParams(location.search).get("go")==="leveltest"){
+  $("pageName").textContent="레벨 테스트";
+  document.querySelector("#screen-login h1.title").textContent="레벨 테스트 입장";
+  document.querySelector("#screen-login .subtitle").innerHTML="선생님께 알려 드린 <b>이름</b>과 <b>PIN</b>(학부모님 연락처 뒷 4자리)으로 입장하세요.";
+  document.querySelector("#screen-login .login-fine").innerHTML="입장이 안 되면 선생님께 말씀해 주세요.";
+}
 initSession();
 </script>
 </body>
