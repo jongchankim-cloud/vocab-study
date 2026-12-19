@@ -24,6 +24,9 @@
   트리거 함수 private.lt_prep_word() 가 security invoker 였다 (관리 화면 [엑셀 올리기] 는 소유자 권한 함수를 거쳐 원래 된다).
   로컬 시험 DB 는 superuser 라 못 잡았다 → BYPASSRLS 일반 역할(service_role 흉내)로 재현 · 확인.
   고침: `20261219_1_레벨테스트_단어넣기_권한.sql` (alter … security definer) + 원래 파일도 security definer 로.
+- **12-19 선생님이 고침 SQL 도 실행 → 운영 lt_words 에 6,604단어를 REST 로 넣었다** (1,409 / 1,194 / 1,246 / 1,438 / 1,003 / 314).
+  트리거 결과(disp · pos · frags · excl)를 로컬 결과와 6,604개 전부 대조 — 같음 (delegation 하나는 로컬 사본이
+  시험 서버에서 한글이 깨진 것, 운영은 엑셀과 같다). 독해 문제(lt_reading)는 아직 0 — 학생 화면에 독해는 안 나온다.
 
 - 입반 테스트 단어 · 독해 영역. 설명은 README 「레벨 테스트」. 어법(10분)은 아직 없다 —
   영역(section)을 하나 더 두면 된다 (`lt_settings` 한 줄 + `lt_push_q` 의 문제 만들기 + 화면 `LT_SEC`).
