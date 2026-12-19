@@ -272,6 +272,8 @@
   .lt-idk{display:block;width:100%;border:1px dashed var(--line);border-radius:12px;padding:13px;font-size:15px;color:var(--ink-soft);background:var(--card)}
   .lt-idk:hover:not(:disabled){border-color:var(--ink-soft);color:var(--ink)}
   .lt-note{min-height:20px;margin-top:10px;text-align:center;font-size:13.5px;color:var(--wrong);font-weight:600}
+  .lt-note.info{color:var(--ink-soft);font-weight:500}
+  .lt-note.ok{color:var(--accent-ink)}
   .lt-end{display:block;margin:18px auto 0;font-size:13px;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
   .lt-done{text-align:center;padding:26px 10px}
   .lt-done .big{font-size:44px;margin-bottom:6px}
@@ -726,7 +728,7 @@ const STRICT_ROSTER = false;
    (실제로 즐겨찾기 버튼이 그렇게 안 보인 적이 있다). 그래서
    1) 화면 아래에 버전을 항상 보여 주고
    2) 접속할 때 서버의 최신 버전을 캐시 없이 확인해서, 다르면 새로고침을 권한다. */
-const APP_VER = "2026-12-18-1";
+const APP_VER = "2026-12-19-1";
 document.addEventListener("DOMContentLoaded", ()=>{
   const t=document.getElementById("verTag"); if(t) t.textContent="v"+APP_VER;
   if(location.protocol!=="http:" && location.protocol!=="https:") return;  // 파일로 열면 검사 불가
@@ -7302,14 +7304,23 @@ $("gramResSetup").onclick=()=>openGramGroup(gram.group);
    화면에는 단어와 보기만 오고 정답 위치는 오지 않는다. 맞았는지도 알려 주지 않는다.
    시계는 서버의 마감 시각 기준 — 창을 닫았다 와도 시간 안이면 보던 문제부터 이어서 푼다.
    주소에 ?go=leveltest 를 붙이면 입장하자마자 이 화면이 열린다 (상담실 태블릿 · QR). */
-const lt={v:null, timer:null, endAt:0, busy:false};
+const lt={v:null, timer:null, poll:null, endAt:0, busy:false};
 async function ltRpc(fn,args){
   const {data,error}=await sb.rpc(fn,{p_key:student.key,...args});
   if(error) throw error;
   return data;
 }
 function ltPane(id){ ["ltIntro","ltTest","ltDone","ltMsg"].forEach(p=>$(p).classList.toggle("hidden",p!==id)); }
-function ltMsg(html){ ltStopClock(); ltPane("ltMsg"); $("ltMsgText").innerHTML=html; }
+function ltMsg(html){ ltStopClock(); ltStopPoll(); ltPane("ltMsg"); $("ltMsgText").innerHTML=html; }
+/* 선생님 허락을 기다리는 동안 4초마다 확인한다 (허락되면 [시작하기]가 저절로 켜진다) */
+function ltStartPoll(){
+  if(lt.poll) return;
+  lt.poll=setInterval(async()=>{
+    if(curScreen!=="lt"||!lt.v||lt.v.status!=="waiting"){ ltStopPoll(); return; }
+    try{ const v=await ltRpc("lt_state",{p_section:"word"}); if(v&&v.status!=="waiting") ltRender(v); }catch(e){}
+  },4000);
+}
+function ltStopPoll(){ if(lt.poll){ clearInterval(lt.poll); lt.poll=null; } }
 async function openLevelTest(){
   setGoUrl("leveltest");
   show("lt");
@@ -7322,14 +7333,24 @@ async function openLevelTest(){
   catch(e){ console.warn("레벨 테스트 불러오기 실패",e); ltMsg("레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
 }
 function ltRender(v){
+  const was=lt.v&&lt.v.status;
   lt.v=v;
   if(!v){ ltMsg("입장 정보를 확인하지 못했어요. 로그아웃한 뒤 다시 들어와 주세요."); return; }
-  if(v.status==="none"){
+  // none = 시작 가능 · locked = 선생님 허락 필요(요청 전) · waiting = 요청함, 허락 기다림
+  if(v.status==="none"||v.status==="locked"||v.status==="waiting"){
     ltStopClock(); ltPane("ltIntro");
     $("ltTotal").textContent=v.total; $("ltMin").textContent=v.minutes; $("ltNch").textContent=v.n_choices||8;
-    $("ltStart").disabled=false; $("ltStartNote").textContent="";
+    const b=$("ltStart"), n=$("ltStartNote");
+    b.disabled = v.status==="waiting";
+    b.textContent = {none:"시작하기", locked:"시작 요청 보내기", waiting:"선생님 허락을 기다리는 중…"}[v.status];
+    n.className = "lt-note "+(v.status==="none"?"ok":"info");
+    n.innerHTML = v.status==="locked" ? "레벨 테스트는 <b>선생님이 허락하면</b> 시작할 수 있어요."
+      : v.status==="waiting" ? "요청을 보냈어요. 선생님이 허락하면 이 화면에서 바로 [시작하기]가 켜져요."
+      : (was==="waiting" ? "선생님이 허락했어요! [시작하기]를 누르세요." : "");
+    if(v.status==="waiting") ltStartPoll(); else ltStopPoll();
     return;
   }
+  ltStopPoll();
   if(v.status==="done"){
     ltStopClock(); ltPane("ltDone");
     $("ltDoneMsg").innerHTML=`${v.n_done} / ${v.total} 문제를 풀었어요. 수고했어요!<br>결과는 선생님이 알려 주실 거예요.`;
@@ -7385,9 +7406,14 @@ async function ltPick(i,btn){
 }
 $("ltIdk").onclick=()=>ltPick(-1,null);
 $("ltStart").onclick=async()=>{
-  const b=$("ltStart"); b.disabled=true; $("ltStartNote").textContent="";
-  try{ ltRender(await ltRpc("lt_start",{p_section:"word"})); }
-  catch(e){ console.warn(e); b.disabled=false; $("ltStartNote").textContent="시작하지 못했어요. 잠시 뒤에 다시 눌러 주세요."; }
+  const b=$("ltStart"), st=lt.v&&lt.v.status;
+  if(st==="waiting") return;
+  b.disabled=true;
+  try{ ltRender(await ltRpc(st==="locked"?"lt_request":"lt_start",{p_section:"word"})); }
+  catch(e){
+    console.warn(e); b.disabled=false;
+    const n=$("ltStartNote"); n.className="lt-note"; n.textContent="보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.";
+  }
 };
 $("ltEnd").onclick=async()=>{
   const v=lt.v; if(!v||v.status!=="active"||lt.busy) return;

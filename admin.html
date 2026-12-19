@@ -328,6 +328,16 @@
       바로 테스트 화면으로 가는 주소: <code id="ltLink" style="font-size:13px"></code>
       <button class="tbtn" id="ltCopy" style="margin-left:6px">복사</button></p>
 
+    <div class="panel" style="margin-bottom:16px">
+      <div class="list-head" style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+        <h2 style="font-size:18px;font-weight:800">🔓 응시 허락</h2>
+        <span class="count" id="ltPermitCount" style="font-size:13px;color:var(--ink-soft);border:1px solid var(--line);border-radius:99px;padding:3px 12px"></span>
+        <span class="note" style="margin:0 0 0 auto">8초마다 저절로 새로고침</span>
+      </div>
+      <p class="note" id="ltPermitNote"></p>
+      <div id="ltPermits"></div>
+    </div>
+
     <div class="panel">
       <div class="bar">
         <input class="search" id="ltSearch" placeholder="이름으로 검색">
@@ -364,6 +374,8 @@
         <div class="form-group"><label>시작 단계</label><input type="number" id="ltsStart" min="1" max="6"></div>
         <div class="form-group"><label>최종 단계 = 최근 몇 문항의 평균</label><input type="number" id="ltsWin" min="1" max="300"></div>
       </div>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
+        <input type="checkbox" id="ltsNeed"> <b>선생님이 허락한 학생만 시작할 수 있게</b> <span style="color:var(--ink-soft)">(끄면 누구나 바로 시작)</span></label>
       <button class="btn-go" id="ltsSave">설정 저장</button>
       <span class="note" id="ltsMsg" style="margin-left:10px"></span>
     </div>
@@ -1054,7 +1066,42 @@ async function openLt(){
   $("ltLink").textContent=new URL("./?go=leveltest",location.href).href;
   if(!$("ltSampleLv").options.length)
     $("ltSampleLv").innerHTML=[1,2,3,4,5,6].map(l=>`<option value="${l}">${lvText(l)}</option>`).join("");
-  await Promise.all([loadLtList(), loadLtInfo()]);
+  await Promise.all([loadLtList(), loadLtInfo(), loadLtPermits()]);
+  // 학생이 요청을 보내면 곧바로 보이게 — 이 화면에 있는 동안만 8초마다 다시 읽는다
+  clearInterval(LT_TIMER);
+  LT_TIMER=setInterval(()=>{
+    if($("screen-lt").classList.contains("hidden")||!adminToken){ clearInterval(LT_TIMER); LT_TIMER=null; return; }
+    loadLtPermits();
+  },8000);
+}
+
+/* ---- 응시 허락 ---- */
+let LT_TIMER=null, LT_NEED=true;
+async function loadLtPermits(){
+  try{ renderLtPermits(await adminRpc("admin_lt_permits")||[]); }
+  catch(e){ console.warn(e); $("ltPermits").innerHTML=`<p class="note">불러오지 못했어요.</p>`; }
+}
+function hm(t){ const d=new Date(t); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+function renderLtPermits(rows){
+  const wait=rows.filter(r=>!r.approved);
+  $("ltPermitCount").textContent= wait.length ? `기다리는 학생 ${wait.length}명` : "기다리는 학생 없음";
+  $("ltPermitNote").innerHTML = LT_NEED
+    ? `학생이 레벨 테스트 탭에서 <b>[시작 요청 보내기]</b>를 누르면 여기에 뜹니다. <b>[허락]</b>을 누르면 그 학생 화면의 [시작하기]가 바로 켜집니다. 허락은 12시간 안에 시작해야 하고, 시작하면 없어집니다.`
+    : `<span style="color:var(--wrong)">지금은 아래 설정에서 <b>허락 없이 누구나 시작</b>하게 되어 있어요.</span>`;
+  if(!rows.length){ $("ltPermits").innerHTML=`<div class="empty-state" style="padding:18px 10px">기다리는 학생이 없어요.</div>`; return; }
+  $("ltPermits").innerHTML=rows.map((r,i)=>`<div class="arow">
+      <span class="aw">${esc(r.name)}</span><span class="note" style="margin:0">${esc(shortKey(r.student_key))}</span>
+      ${r.approved ? `<span class="tag self">허락함 · ${hm(r.approved_at)}</span><span class="aa note" style="margin:0">학생이 [시작하기]를 누르면 시작돼요</span>
+          <button class="abtn" data-i="${i}" data-ok="0">허락 취소</button>`
+        : `<span class="tag req">기다리는 중 · ${hm(r.requested_at)}</span><span class="aa"></span>
+          <button class="abtn" data-i="${i}" data-ok="0">지우기</button><button class="abtn on" data-i="${i}" data-ok="1">허락</button>`}
+    </div>`).join("");
+  $("ltPermits").querySelectorAll("button[data-i]").forEach(b=>b.onclick=async()=>{
+    const r=rows[+b.dataset.i]; b.disabled=true;
+    try{ await adminRpc("admin_lt_permit",{p_key:r.student_key,p_ok:b.dataset.ok==="1",p_section:r.section||"word"}); }
+    catch(e){ alert("바꾸지 못했어요."); }
+    loadLtPermits();
+  });
 }
 $("ltBack").onclick=()=>show("list");
 $("ltCopy").onclick=()=>{ navigator.clipboard&&navigator.clipboard.writeText($("ltLink").textContent).then(()=>{ $("ltCopy").textContent="복사됨"; setTimeout(()=>$("ltCopy").textContent="복사",1500); }); };
@@ -1091,7 +1138,7 @@ async function openLtDetail(id){
 $("ltdBack").onclick=()=>{ show("lt"); loadLtList(); };
 $("ltdPrint").onclick=()=>window.print();
 $("ltdRetake").onclick=async()=>{
-  if(!LT_CUR||!confirm(`${LT_CUR.name} 학생이 레벨 테스트를 처음부터 다시 볼 수 있게 할까요?\n지금 기록은 보관함에 남습니다.`)) return;
+  if(!LT_CUR||!confirm(`${LT_CUR.name} 학생이 레벨 테스트를 처음부터 다시 볼 수 있게 할까요?\n지금 기록은 보관함에 남고, 응시 허락도 같이 줍니다.`)) return;
   try{ await adminRpc("admin_lt_archive",{p_sid:LT_CUR.id}); alert("다시 응시할 수 있게 했어요."); show("lt"); loadLtList(); }catch(e){ alert("바꾸지 못했어요."); }
 };
 $("ltdDelete").onclick=async()=>{
@@ -1184,12 +1231,14 @@ async function loadLtInfo(){
     const st=info.settings||{};
     $("ltsTotal").value=st.total; $("ltsMin").value=st.minutes; $("ltsUp").value=st.up_n;
     $("ltsDown").value=st.down_n; $("ltsStart").value=st.start_level; $("ltsWin").value=st.window_n;
+    LT_NEED = st.need_ok!==false; $("ltsNeed").checked=LT_NEED; loadLtPermits();
   }catch(e){ console.warn(e); $("ltBank").innerHTML=`<span class="note">단어 은행을 불러오지 못했어요.</span>`; }
 }
 $("ltsSave").onclick=async()=>{
   const v=id=>parseInt($(id).value,10);
   try{
-    await adminRpc("admin_lt_settings",{p_total:v("ltsTotal"),p_minutes:v("ltsMin"),p_up:v("ltsUp"),p_down:v("ltsDown"),p_start:v("ltsStart"),p_window:v("ltsWin")});
+    await adminRpc("admin_lt_settings",{p_total:v("ltsTotal"),p_minutes:v("ltsMin"),p_up:v("ltsUp"),p_down:v("ltsDown"),p_start:v("ltsStart"),p_window:v("ltsWin"),p_need_ok:$("ltsNeed").checked});
+    LT_NEED=$("ltsNeed").checked; loadLtPermits();
     $("ltsMsg").style.color="var(--accent)"; $("ltsMsg").textContent="저장했어요. 새로 시작하는 테스트부터 적용됩니다.";
   }catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="저장하지 못했어요 — 숫자 범위를 확인해 주세요."; }
 };

@@ -5,6 +5,10 @@
 --   lt_settings  문항 수 · 시간 · 올림/내림 규칙 (관리 화면에서 바꾼다)
 --   lt_sessions  학생 한 명의 응시 한 번
 --   lt_answers   문항 하나 = 한 줄 (보기 8개와 정답 위치를 그대로 남긴다)
+--   lt_permits   응시 허락 — 학생이 [시작 요청 보내기] → 선생님이 관리 화면에서 [허락]
+--
+-- 설정 need_ok 가 켜져 있으면(기본) 선생님이 허락한 학생만 시작할 수 있다. 허락은 12시간 안에
+-- 시작해야 하고, 시작하면 없어진다 (다시 보려면 또 허락). 끄면 누구나 바로 시작한다.
 --
 -- 채점은 전부 서버가 한다. 화면에는 단어와 보기만 내려가고 정답 위치는 내려가지 않는다
 -- (지금 단어 퀴즈처럼 정답을 페이지에 두면 소스 보기로 답을 볼 수 있어서).
@@ -43,6 +47,7 @@ create table if not exists public.lt_settings (
   updated_at  timestamptz not null default now()
 );
 insert into public.lt_settings(section) values ('word') on conflict (section) do nothing;
+alter table public.lt_settings add column if not exists need_ok boolean not null default true;   -- 선생님 허락이 있어야 시작
 
 create table if not exists public.lt_sessions (
   id          uuid primary key default gen_random_uuid(),
@@ -82,11 +87,22 @@ create table if not exists public.lt_answers (
   primary key (session_id, seq)
 );
 
+-- 응시 허락. 요청 · 허락 모두 12시간이 지나면 없는 것으로 본다
+create table if not exists public.lt_permits (
+  student_key  text not null,
+  section      text not null default 'word',
+  name         text not null,
+  requested_at timestamptz,          -- 학생이 [시작 요청 보내기] 를 누른 때
+  approved_at  timestamptz,          -- 선생님이 [허락] 을 누른 때
+  primary key (student_key, section)
+);
+
+alter table public.lt_permits  enable row level security;
 alter table public.lt_words    enable row level security;
 alter table public.lt_settings enable row level security;
 alter table public.lt_sessions enable row level security;
 alter table public.lt_answers  enable row level security;
-revoke all on public.lt_words, public.lt_settings, public.lt_sessions, public.lt_answers
+revoke all on public.lt_words, public.lt_settings, public.lt_sessions, public.lt_answers, public.lt_permits
   from anon, authenticated;
 revoke all on sequence public.lt_words_id_seq from anon, authenticated;
 
@@ -264,8 +280,15 @@ begin
     if not exists (select 1 from public.lt_words) then
       return jsonb_build_object('status', 'nowords');
     end if;
-    return jsonb_build_object('status', 'none', 'total', st.total, 'minutes', st.minutes,
-                              'n_choices', st.n_choices);
+    -- 허락이 필요하면: locked(요청 전) · waiting(요청함, 허락 전) / 허락받았으면 none(시작 가능)
+    return jsonb_build_object('status',
+      case when not st.need_ok then 'none'
+           when exists (select 1 from public.lt_permits p where p.student_key = p_key and p.section = p_section
+                          and p.approved_at > now() - interval '12 hours') then 'none'
+           when exists (select 1 from public.lt_permits p where p.student_key = p_key and p.section = p_section
+                          and p.requested_at > now() - interval '12 hours') then 'waiting'
+           else 'locked' end,
+      'total', st.total, 'minutes', st.minutes, 'n_choices', st.n_choices);
   end if;
   if s.finished_at is not null then
     return jsonb_build_object('status', 'done', 'n_done', s.n_done, 'total', s.total,
@@ -280,7 +303,8 @@ begin
 end $$;
 
 -- ---------- 학생 창구 ----------
--- 지금 상태: none(아직) · active(푸는 중, 지금 문제) · done(끝) · nowords(단어 은행이 비었음)
+-- 지금 상태: none(시작 가능) · locked(허락 필요, 요청 전) · waiting(요청함, 허락 기다림)
+--           · active(푸는 중, 지금 문제) · done(끝) · nowords(단어 은행이 비었음)
 create or replace function public.lt_state(p_key text, p_section text default 'word') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -289,7 +313,22 @@ begin
   return private.lt_view(p_key, p_section);
 end $$;
 
--- 시작 (이미 푸는 중이면 그 자리부터 이어서)
+-- [시작 요청 보내기] — 관리 화면 [응시 허락] 목록에 뜬다. 이미 허락받았으면 그대로 둔다
+create or replace function public.lt_request(p_key text, p_section text default 'word') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_name text;
+begin
+  select s.name into v_name from private.student_keys s where s.student_key = p_key;
+  if not found then return null; end if;
+  if exists (select 1 from public.lt_settings where section = p_section) then
+    insert into public.lt_permits(student_key, section, name, requested_at)
+    values (p_key, p_section, v_name, now())
+    on conflict (student_key, section) do update set name = excluded.name, requested_at = now();
+  end if;
+  return private.lt_view(p_key, p_section);
+end $$;
+
+-- 시작 (이미 푸는 중이면 그 자리부터 이어서). 허락이 필요한데 없으면 locked/waiting 을 돌려준다
 create or replace function public.lt_start(p_key text, p_section text default 'word') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -310,6 +349,7 @@ begin
   values (p_key, v_name, p_section, now() + make_interval(mins => st.minutes), st.total, st.up_n,
           st.down_n, st.window_n, st.n_choices, st.start_level)
   returning id into v_sid;
+  delete from public.lt_permits where student_key = p_key and section = p_section;   -- 허락은 한 번 쓰면 끝
   perform private.lt_push_q(v_sid);
   return private.lt_view(p_key, p_section);
 end $$;
@@ -405,13 +445,45 @@ begin
     from public.lt_sessions s where s.id = p_sid);
 end $$;
 
--- 다시 응시 허용 — 기록은 남기고(보관) 새로 시작할 수 있게 한다
+-- 다시 응시 허용 — 기록은 남기고(보관) 새로 시작할 수 있게 한다 (응시 허락도 같이 준다)
 create or replace function public.admin_lt_archive(p_token text, p_sid uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.admin_assert(p_token);
   perform private.lt_close(p_sid);
   update public.lt_sessions set archived = true where id = p_sid;
+  insert into public.lt_permits(student_key, section, name, approved_at)
+  select s.student_key, s.section, s.name, now() from public.lt_sessions s where s.id = p_sid
+  on conflict (student_key, section) do update set approved_at = now();
+end $$;
+
+-- 응시 허락 목록 — 12시간 안의 요청 · 허락
+create or replace function public.admin_lt_permits(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.admin_assert(p_token);
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'student_key', p.student_key, 'name', p.name, 'section', p.section,
+      'requested_at', p.requested_at, 'approved_at', p.approved_at,
+      'approved', coalesce(p.approved_at > now() - interval '12 hours', false))
+      order by greatest(p.requested_at, p.approved_at) desc)
+    from public.lt_permits p
+   where p.requested_at > now() - interval '12 hours' or p.approved_at > now() - interval '12 hours'), '[]');
+end $$;
+
+-- [허락](p_ok = true) · [취소](false)
+create or replace function public.admin_lt_permit(p_token text, p_key text, p_ok boolean,
+                                                  p_section text default 'word') returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_assert(p_token);
+  if p_ok then
+    insert into public.lt_permits(student_key, section, name, approved_at)
+    select k.student_key, p_section, k.name, now() from private.student_keys k where k.student_key = p_key
+    on conflict (student_key, section) do update set approved_at = now();
+  else
+    delete from public.lt_permits where student_key = p_key and section = p_section;
+  end if;
 end $$;
 
 create or replace function public.admin_lt_delete(p_token text, p_sid uuid) returns void
@@ -432,9 +504,10 @@ begin
     'settings', (select to_jsonb(t) from public.lt_settings t where t.section = 'word'));
 end $$;
 
+drop function if exists public.admin_lt_settings(text, integer, integer, integer, integer, integer, integer);
 create or replace function public.admin_lt_settings(p_token text, p_total integer, p_minutes integer,
                                                     p_up integer, p_down integer, p_start integer,
-                                                    p_window integer) returns void
+                                                    p_window integer, p_need_ok boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.admin_assert(p_token);
@@ -443,7 +516,7 @@ begin
     raise exception '설정 값이 범위를 벗어났습니다.';
   end if;
   update public.lt_settings set total = p_total, minutes = p_minutes, up_n = p_up, down_n = p_down,
-         start_level = p_start, window_n = p_window, updated_at = now()
+         start_level = p_start, window_n = p_window, need_ok = coalesce(p_need_ok, true), updated_at = now()
    where section = 'word';
 end $$;
 
@@ -491,18 +564,20 @@ revoke all on function private.lt_frags(text), private.lt_prep_word(),
   from public, anon, authenticated;
 revoke all on function
   public.lt_state(text, text), public.lt_start(text, text), public.lt_answer(text, uuid, integer, integer),
-  public.lt_finish(text, uuid),
+  public.lt_finish(text, uuid), public.lt_request(text, text),
   public.admin_lt_list(text), public.admin_lt_detail(text, uuid), public.admin_lt_archive(text, uuid),
   public.admin_lt_delete(text, uuid), public.admin_lt_info(text),
-  public.admin_lt_settings(text, integer, integer, integer, integer, integer, integer),
+  public.admin_lt_permits(text), public.admin_lt_permit(text, text, boolean, text),
+  public.admin_lt_settings(text, integer, integer, integer, integer, integer, integer, boolean),
   public.admin_lt_words_replace(text, jsonb), public.admin_lt_sample(text, integer, integer)
   from public;
 grant execute on function
   public.lt_state(text, text), public.lt_start(text, text), public.lt_answer(text, uuid, integer, integer),
-  public.lt_finish(text, uuid),
+  public.lt_finish(text, uuid), public.lt_request(text, text),
   public.admin_lt_list(text), public.admin_lt_detail(text, uuid), public.admin_lt_archive(text, uuid),
   public.admin_lt_delete(text, uuid), public.admin_lt_info(text),
-  public.admin_lt_settings(text, integer, integer, integer, integer, integer, integer),
+  public.admin_lt_permits(text), public.admin_lt_permit(text, text, boolean, text),
+  public.admin_lt_settings(text, integer, integer, integer, integer, integer, integer, boolean),
   public.admin_lt_words_replace(text, jsonb), public.admin_lt_sample(text, integer, integer)
   to anon, authenticated;
 
@@ -510,5 +585,5 @@ grant execute on function
 -- "anon 이 읽을 수 있나" 가 전부 false 이면 성공이다.
 select c.relname as "표", has_table_privilege('anon', c.oid, 'SELECT') as "anon 이 읽을 수 있나"
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
- where n.nspname = 'public' and c.relname in ('lt_words', 'lt_settings', 'lt_sessions', 'lt_answers')
+ where n.nspname = 'public' and c.relname in ('lt_words', 'lt_settings', 'lt_sessions', 'lt_answers', 'lt_permits')
  order by 1;

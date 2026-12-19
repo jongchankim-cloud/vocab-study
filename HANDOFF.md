@@ -11,11 +11,16 @@
   (또는 이 환경의 Vocab-study 비밀 키로 REST 에서 `admin_lt_words_replace` 대신 `lt_words` 에 직접 insert —
   트리거가 `disp`·`pos`·`frags`·`excl` 을 채운다). ①이 없으면 탭은 "준비 중" 이 아니라 불러오기 실패로 보인다.
 - 단어 원본(보카시퀀스 단어리스트.xlsx, 6,604단어)은 저장소에 넣지 않았다 — 공개 저장소다.
+- 12-19: **응시 허락** 추가 (선생님 요청). 학생 [시작 요청 보내기] → 관리 화면 [허락] → 학생 [시작하기].
+  `lt_settings.need_ok`(기본 true) · 표 `lt_permits` · `lt_request` · `admin_lt_permits` · `admin_lt_permit`.
+  `admin_lt_settings` 에 `p_need_ok` 가 붙어 인자가 8개가 됐다 (마이그레이션이 옛 7개짜리를 drop 한다).
+  학생 탭 5개(휴대폰에서 [레벨 테스트] 가 둘째 줄)는 선생님이 "그대로" 로 정했다.
+- 독해(해석) 영역은 다음 단계 — `section` 자리만 있다. 형식(객관식/해석 쓰기)을 선생님께 확인 중.
 - 로컬 확인: 이 컨테이너의 PostgreSQL 16 에 Supabase 흉내(anon 역할 · private 스키마 · 학생 키 · 통행증)를
   만들고 실제 SQL 과 실제 엑셀로 돌렸다. Playwright 45항목 (단계 변화 · 새로고침 이어 풀기 · 더블 클릭 ·
   시간 종료 · 정답 위치가 응답에 없음 · 엑셀 교체 · 다시 응시 허용). scratchpad 라 다음 세션에는 없다.
-- 학생 탭이 5개가 되어 좁은 휴대폰에서 두 줄이 될 수 있다 (실제 theme.css 는 성적 사이트에 있어 확인 못 함).
-  성적 사이트 쪽 탭에 [레벨 테스트] 를 넣으려면 score-system 저장소 작업이다.
+- 성적 사이트(score-system 저장소, 읽기만 함)의 vercel.json 이 `/vocab-study/` 를 이 저장소 GitHub Pages(main)로
+  넘긴다 — main 머지가 곧 학생 화면 반영이다. 실제 theme.css 를 입힌 화면 미리 보기 PDF 를 선생님께 드렸다.
 
 ## 지문 공부 (2026-10-17) — 운영 중
 
