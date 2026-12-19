@@ -162,6 +162,16 @@
   .smp{border-bottom:1px solid var(--line);padding:10px 2px}
   .smp:last-child{border-bottom:none}
   details.ans summary{cursor:pointer;font-weight:700;font-size:15px;padding:6px 0}
+  .sec-tag{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap;background:#e6f0ff;color:#2b5fa8}
+  .sec-tag.reading{background:#f3e8ff;color:#7a3db8}
+  .rsmp{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:10px;background:var(--paper)}
+  .rsmp .rs-src{font-size:12px;color:var(--ink-soft);margin-bottom:6px}
+  .rsmp .rs-q{font-weight:800;font-size:14.5px;margin-bottom:8px}
+  .rsmp .rs-g{border:1.5px solid var(--ink);border-radius:8px;padding:9px 12px;margin-bottom:8px;background:#fff;white-space:pre-line;font-family:Georgia,serif;font-size:14px;line-height:1.65}
+  .rsmp .rs-p{white-space:pre-line;font-family:Georgia,serif;font-size:14.5px;line-height:1.75;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-height:260px;overflow:auto}
+  .rsmp ol{list-style:none;margin:8px 0 0;padding:0;font-size:13.5px;line-height:1.7}
+  .rsmp li.ok{color:var(--accent);font-weight:800}
+  .cell-clip{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media print{
     header.top,.back,.no-print,footer,#screen-lt{display:none !important}
     body{background:#fff}
@@ -324,7 +334,7 @@
   <section id="screen-lt" class="hidden">
     <span class="back" id="ltBack">← 명단으로</span>
     <h1 class="title">레벨 테스트 (입반 테스트)</h1>
-    <p class="subtitle">학생 화면 <b>[레벨 테스트]</b> 탭에서 본 단어 테스트 결과입니다.<br>
+    <p class="subtitle">학생 화면 <b>[레벨 테스트]</b> 탭에서 본 단어 · 독해 테스트 결과입니다.<br>
       바로 테스트 화면으로 가는 주소: <code id="ltLink" style="font-size:13px"></code>
       <button class="tbtn" id="ltCopy" style="margin-left:6px">복사</button></p>
 
@@ -364,8 +374,27 @@
     </div>
 
     <div class="panel" style="margin-top:16px">
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:8px">📖 독해 문제 은행 <span class="note" style="font-weight:400">(모의고사 객관식)</span></h2>
+      <div class="lvchips" id="ltRBank"></div>
+      <p class="note" id="ltRNote"></p>
+      <div class="bar" style="margin-bottom:8px">
+        <button class="refresh" id="ltRTpl">⬇ 엑셀 양식 받기</button>
+        <input type="file" id="ltRFile" accept=".xlsx,.xls,.csv">
+      </div>
+      <div id="ltRUpPrev"></div>
+      <div class="bar" style="margin-top:14px;margin-bottom:6px">
+        <select id="ltRSampleLv" class="search" style="max-width:170px;flex:none"></select>
+        <button class="refresh" id="ltRSampleBtn">문제 미리 보기 (2개)</button>
+      </div>
+      <div id="ltRSample"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
       <h2 style="font-size:18px;font-weight:800;margin-bottom:8px">⚙️ 설정</h2>
-      <p class="note">바꾼 설정은 <b>새로 시작하는 테스트부터</b> 적용됩니다.</p>
+      <p class="note">바꾼 설정은 <b>새로 시작하는 테스트부터</b> 적용됩니다. 영역마다 따로 정합니다.</p>
+      <div class="seg" id="ltsSec" style="margin:0 0 14px">
+        <button data-sec="word" class="active">단어</button><button data-sec="reading">독해</button>
+      </div>
       <div class="form-row">
         <div class="form-group"><label>문항 수</label><input type="number" id="ltsTotal" min="10" max="300"></div>
         <div class="form-group"><label>제한 시간 (분)</label><input type="number" id="ltsMin" min="1" max="120"></div>
@@ -375,7 +404,7 @@
         <div class="form-group"><label>최종 단계 = 최근 몇 문항의 평균</label><input type="number" id="ltsWin" min="1" max="300"></div>
       </div>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
-        <input type="checkbox" id="ltsNeed"> <b>선생님이 허락한 학생만 시작할 수 있게</b> <span style="color:var(--ink-soft)">(끄면 누구나 바로 시작)</span></label>
+        <input type="checkbox" id="ltsNeed"> <b>선생님이 허락한 학생만 시작할 수 있게</b> <span style="color:var(--ink-soft)">(단어 · 독해 공통 · 끄면 누구나 바로 시작)</span></label>
       <button class="btn-go" id="ltsSave">설정 저장</button>
       <span class="note" id="ltsMsg" style="margin-left:10px"></span>
     </div>
@@ -1051,6 +1080,12 @@ $("rPhone").addEventListener("keydown",e=>{ if(e.key==="Enter")$("rAdd").click()
 const LV_NAME=["","고1 하","고1 상","고2 하","고2 상","고3 하","고3 상"];
 let LT_ROWS=[], LT_CUR=null;
 function lvText(n){ return n ? `${n}단계 · ${LV_NAME[n]}` : "–"; }
+const SEC_NAME={word:"단어", reading:"독해"};
+function secTag(sec){ return `<span class="sec-tag ${sec==="reading"?"reading":""}">${SEC_NAME[sec]||esc(sec)}</span>`; }
+const LT_NUM=["①","②","③","④","⑤","⑥","⑦","⑧"];
+function clip(t,n){ t=String(t||""); return t.length>n ? t.slice(0,n)+"…" : t; }
+// 독해 보기: ① 붙여서 (어법 · 삽입처럼 보기가 번호뿐이면 번호만)
+function optLabel(i,o){ o=String(o||"").trim(); return o===LT_NUM[i] ? LT_NUM[i] : `${LT_NUM[i]} ${esc(clip(o,36))}`; }
 function mmss(sec){ if(sec==null) return "–"; sec=Math.max(0,Math.round(sec)); return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`; }
 function ymdhm(t){ const d=new Date(t); return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
 function ltStatus(r){
@@ -1064,8 +1099,10 @@ function ltStatus(r){
 async function openLt(){
   show("lt");
   $("ltLink").textContent=new URL("./?go=leveltest",location.href).href;
-  if(!$("ltSampleLv").options.length)
+  if(!$("ltSampleLv").options.length){
     $("ltSampleLv").innerHTML=[1,2,3,4,5,6].map(l=>`<option value="${l}">${lvText(l)}</option>`).join("");
+    $("ltRSampleLv").innerHTML=$("ltSampleLv").innerHTML;
+  }
   await Promise.all([loadLtList(), loadLtInfo(), loadLtPermits()]);
   // 학생이 요청을 보내면 곧바로 보이게 — 이 화면에 있는 동안만 8초마다 다시 읽는다
   clearInterval(LT_TIMER);
@@ -1086,19 +1123,19 @@ function renderLtPermits(rows){
   const wait=rows.filter(r=>!r.approved);
   $("ltPermitCount").textContent= wait.length ? `기다리는 학생 ${wait.length}명` : "기다리는 학생 없음";
   $("ltPermitNote").innerHTML = LT_NEED
-    ? `학생이 레벨 테스트 탭에서 <b>[시작 요청 보내기]</b>를 누르면 여기에 뜹니다. <b>[허락]</b>을 누르면 그 학생 화면의 [시작하기]가 바로 켜집니다. 허락은 12시간 안에 시작해야 하고, 시작하면 없어집니다.`
+    ? `학생이 레벨 테스트 탭에서 <b>[시작 요청 보내기]</b>를 누르면 여기에 뜹니다. <b>[허락]</b>을 누르면 그 학생 화면의 [시작하기]가 바로 켜집니다. 허락 한 번으로 <b>12시간 동안 단어 · 독해</b>를 볼 수 있습니다 (영역마다 한 번).`
     : `<span style="color:var(--wrong)">지금은 아래 설정에서 <b>허락 없이 누구나 시작</b>하게 되어 있어요.</span>`;
   if(!rows.length){ $("ltPermits").innerHTML=`<div class="empty-state" style="padding:18px 10px">기다리는 학생이 없어요.</div>`; return; }
   $("ltPermits").innerHTML=rows.map((r,i)=>`<div class="arow">
       <span class="aw">${esc(r.name)}</span><span class="note" style="margin:0">${esc(shortKey(r.student_key))}</span>
-      ${r.approved ? `<span class="tag self">허락함 · ${hm(r.approved_at)}</span><span class="aa note" style="margin:0">학생이 [시작하기]를 누르면 시작돼요</span>
+      ${r.approved ? `<span class="tag self">허락함 · ${hm(r.approved_at)}</span><span class="aa note" style="margin:0">학생이 영역을 골라 [시작하기]를 누르면 시작돼요</span>
           <button class="abtn" data-i="${i}" data-ok="0">허락 취소</button>`
         : `<span class="tag req">기다리는 중 · ${hm(r.requested_at)}</span><span class="aa"></span>
           <button class="abtn" data-i="${i}" data-ok="0">지우기</button><button class="abtn on" data-i="${i}" data-ok="1">허락</button>`}
     </div>`).join("");
   $("ltPermits").querySelectorAll("button[data-i]").forEach(b=>b.onclick=async()=>{
     const r=rows[+b.dataset.i]; b.disabled=true;
-    try{ await adminRpc("admin_lt_permit",{p_key:r.student_key,p_ok:b.dataset.ok==="1",p_section:r.section||"word"}); }
+    try{ await adminRpc("admin_lt_permit",{p_key:r.student_key,p_ok:b.dataset.ok==="1"}); }
     catch(e){ alert("바꾸지 못했어요."); }
     loadLtPermits();
   });
@@ -1114,12 +1151,12 @@ function renderLtList(){
   const q=($("ltSearch").value||"").trim().toLowerCase(), arch=$("ltShowArch").checked;
   const rows=LT_ROWS.filter(r=>(arch||!r.archived) && r.name.toLowerCase().includes(q));
   if(!rows.length){ $("ltList").innerHTML=`<div class="empty-state"><div class="e-ic">📝</div>${LT_ROWS.length?"검색 결과가 없습니다.":"아직 레벨 테스트를 본 학생이 없어요."}</div>`; return; }
-  $("ltList").innerHTML=`<table class="ltbl"><thead><tr><th>이름</th><th>응시</th><th>상태</th><th>최종 단계</th><th>정답</th><th>걸린 시간</th></tr></thead><tbody>${
+  $("ltList").innerHTML=`<table class="ltbl"><thead><tr><th>이름</th><th>영역</th><th>응시</th><th>상태</th><th>최종 단계</th><th>정답</th><th>걸린 시간</th></tr></thead><tbody>${
     rows.map((r,i)=>{ const x=r.result||{};
       const fin=r.finished_at ? `<b>${lvText(x.final_level)}</b>${x.avg_last!=null?` <span class="note">(평균 ${Number(x.avg_last).toFixed(1)})</span>`:""}` : `<span class="note">지금 ${lvText(r.level)}</span>`;
       const ok=r.n_done ? `${r.n_ok} / ${r.n_done} <span class="note">(${Math.round(r.n_ok/r.n_done*100)}%)</span>` : "–";
       return `<tr class="click" data-i="${LT_ROWS.indexOf(r)}"><td><b>${esc(r.name)}</b> <span class="note">${esc(shortKey(r.student_key))}</span></td>
-        <td class="num">${ymdhm(r.started_at)}</td><td>${ltStatus(r)}</td><td>${fin}</td><td class="num">${ok}</td>
+        <td>${secTag(r.section)}</td><td class="num">${ymdhm(r.started_at)}</td><td>${ltStatus(r)}</td><td>${fin}</td><td class="num">${ok}</td>
         <td class="num">${r.finished_at?mmss(x.seconds):"–"}</td></tr>`; }).join("")}</tbody></table>`;
   $("ltList").querySelectorAll("tr.click").forEach(tr=>tr.onclick=()=>openLtDetail(LT_ROWS[+tr.dataset.i].id));
 }
@@ -1147,7 +1184,7 @@ $("ltdDelete").onclick=async()=>{
 };
 
 function renderLtReport(d){
-  const x=d.result||{}, A=d.answers||[], done=!!d.finished_at;
+  const x=d.result||{}, A=d.answers||[], done=!!d.finished_at, rd=d.section==="reading";
   const nDone=A.filter(a=>a.picked!=null).length, nOk=A.filter(a=>a.correct).length;
   const win=(d.rule&&d.rule.window_n)||30;
   const per=(x.per_level&&x.per_level.length)?x.per_level:[1,2,3,4,5,6].map(l=>{ const r=A.filter(a=>a.level===l&&a.picked!=null); return {level:l,n:r.length,ok:r.filter(a=>a.correct).length}; }).filter(r=>r.n);
@@ -1155,7 +1192,7 @@ function renderLtReport(d){
     ? `<div class="n">${lvText(x.final_level)}</div><div class="s">최근 ${Math.min(win,x.n_done||0)}문항 평균 단계 ${x.avg_last!=null?Number(x.avg_last).toFixed(1):"–"}</div>`
     : `<div class="n">푸는 중</div><div class="s">지금 ${lvText(d.level)}</div>`;
   $("ltReport").innerHTML=`
-    <div class="rp-head"><span class="dn">${esc(d.name)}</span><span class="dd">단어 레벨 테스트 · ${ymdhm(d.started_at)} · ${ltStatus(d)}</span></div>
+    <div class="rp-head"><span class="dn">${esc(d.name)}</span><span class="dd">${SEC_NAME[d.section]||""} 레벨 테스트 · ${ymdhm(d.started_at)} · ${ltStatus(d)}</span></div>
     <div class="rp-big">
       <div class="stat main"><div class="l">최종 단계</div>${main}</div>
       <div class="stat"><div class="l">푼 문제</div><div class="n">${nDone} / ${d.total}</div></div>
@@ -1171,15 +1208,17 @@ function renderLtReport(d){
       ${done&&x.avg_last!=null?`<span><i style="width:16px;height:0;border-top:2px dashed var(--ink-soft)"></i>최근 ${win}문항 평균</span>`:""}
     </div>
     <div class="chart-wrap" id="ltChart"></div>
-    <p class="note" style="margin-top:8px">${d.rule?`연속 ${d.rule.up_n}번 맞히면 한 단계 위, 연속 ${d.rule.down_n}번 틀리면 한 단계 아래.`:""}
-      처음 몇 문제는 1단계부터 올라오는 구간이라, 최종 단계는 <b>끝부분 ${win}문항</b>의 평균으로 정합니다.</p>
+    <p class="note" style="margin-top:8px">${d.rule?`연속 ${d.rule.up_n}번 맞히면 한 단계 위, ${d.rule.down_n===1?"1번":`연속 ${d.rule.down_n}번`} 틀리면 한 단계 아래.`:""}
+      처음 몇 문제는 ${A.length?A[0].level:1}단계부터 올라오는 구간이라, 최종 단계는 <b>끝부분 ${win}문항</b>의 평균으로 정합니다.</p>
     <h3 style="font-size:15px;font-weight:800;margin-top:16px">단계별 정답률</h3>
     <table class="ltbl small" style="margin-top:6px"><thead><tr><th>단계</th><th>푼 문제</th><th>맞힘</th><th>정답률</th></tr></thead><tbody>${
       per.map(r=>`<tr><td>${lvText(r.level)}</td><td class="num">${r.n}</td><td class="num">${r.ok}</td><td class="num">${r.n?Math.round(r.ok/r.n*100):0}%</td></tr>`).join("")||`<tr><td colspan="4" class="note">아직 푼 문제가 없어요.</td></tr>`}</tbody></table>
     <details class="ans" style="margin-top:16px"><summary>문항별 답 보기 (${nDone}문항)</summary>
-      <div class="scroll-x"><table class="ltbl small" style="margin-top:6px"><thead><tr><th>#</th><th>단계</th><th>단어</th><th>정답</th><th>고른 답</th><th></th><th>초</th></tr></thead><tbody>${
-        A.filter(a=>a.picked!=null).map(a=>`<tr><td class="num">${a.seq}</td><td class="num">${a.level}</td><td><b>${esc(a.word)}</b></td>
-          <td>${esc(a.opts[a.ok_idx])}</td><td>${a.picked<0?'<span class="note">잘 모르겠어요</span>':esc(a.opts[a.picked])}</td>
+      <div class="scroll-x"><table class="ltbl small" style="margin-top:6px"><thead><tr><th>#</th><th>단계</th><th>${rd?"출처 · 유형":"단어"}</th><th>정답</th><th>고른 답</th><th></th><th>초</th></tr></thead><tbody>${
+        A.filter(a=>a.picked!=null).map(a=>`<tr><td class="num">${a.seq}</td><td class="num">${a.level}</td>
+          <td>${rd?`<b>${esc(a.word)}</b>${a.item&&a.item.qtype?` <span class="note">${esc(a.item.qtype)}</span>`:""}`:`<b>${esc(a.word)}</b>`}</td>
+          <td class="cell-clip" title="${esc(a.opts[a.ok_idx])}">${rd?optLabel(a.ok_idx,a.opts[a.ok_idx]):esc(clip(a.opts[a.ok_idx],60))}</td>
+          <td class="cell-clip">${a.picked<0?'<span class="note">잘 모르겠어요</span>':rd?optLabel(a.picked,a.opts[a.picked]):esc(clip(a.opts[a.picked],60))}</td>
           <td>${a.correct?'<span style="color:var(--accent);font-weight:800">⭕</span>':'<span style="color:var(--wrong);font-weight:800">✕</span>'}</td>
           <td class="num">${a.sec!=null?Number(a.sec).toFixed(1):""}</td></tr>`).join("")}</tbody></table></div>
     </details>`;
@@ -1194,7 +1233,8 @@ function drawLtChart(box, A, avg, win, total){
   let g="";
   for(let l=1;l<=6;l++) g+=`<line x1="${L}" x2="${W-R}" y1="${y(l)}" y2="${y(l)}" stroke="#e8ecf0" stroke-width="1"/>
     <text x="${L-8}" y="${y(l)+4}" text-anchor="end" font-size="12" fill="#5a6b7b">${l} ${LV_NAME[l]}</text>`;
-  for(let i=0;i<n;i+=10) g+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11.5" fill="#5a6b7b">${i+1}</text>`;
+  const step=n<=30?5:10;   // 독해처럼 문항이 적으면 5칸마다
+  for(let i=0;i<n;i+=step) g+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11.5" fill="#5a6b7b">${i+1}</text>`;
   if(avg!=null){
     const s=Math.max(0,A.length-win);
     g+=`<rect x="${x(s)-4}" y="${T-6}" width="${x(A.length-1)-x(s)+8}" height="${H-T-B+12}" fill="#2f6f5e" opacity=".06" rx="6"/>
@@ -1228,17 +1268,33 @@ async function loadLtInfo(){
     const tot=Object.values(m).reduce((a,b)=>a+b,0);
     $("ltBank").innerHTML=[1,2,3,4,5,6].map(l=>`<span class="lvchip"><b>${(m[l]||0).toLocaleString()}</b>${lvText(l)}</span>`).join("")
       +`<span class="lvchip"><b>${tot.toLocaleString()}</b>전체</span>`;
-    const st=info.settings||{};
-    $("ltsTotal").value=st.total; $("ltsMin").value=st.minutes; $("ltsUp").value=st.up_n;
-    $("ltsDown").value=st.down_n; $("ltsStart").value=st.start_level; $("ltsWin").value=st.window_n;
-    LT_NEED = st.need_ok!==false; $("ltsNeed").checked=LT_NEED; loadLtPermits();
+    const rm={}; (info.rlevels||[]).forEach(r=>rm[r.level]=r.n);
+    const rtot=Object.values(rm).reduce((a,b)=>a+b,0);
+    $("ltRBank").innerHTML=[1,2,3,4,5,6].map(l=>`<span class="lvchip"><b>${(rm[l]||0).toLocaleString()}</b>${lvText(l)}</span>`).join("")
+      +`<span class="lvchip"><b>${rtot.toLocaleString()}</b>전체</span>`;
+    $("ltRNote").innerHTML = (rtot ? "" : `<b style="color:var(--wrong)">아직 독해 문제가 없어서 학생 화면에 독해 영역이 나오지 않습니다.</b> 문제를 올리는 순간 열립니다.<br>`)
+      + `[⬇ 엑셀 양식 받기]로 받은 양식(단계 · 출처 · 유형 · 발문 · 주어진 글 · 지문 · ①~⑤ · 정답)에 채워 올리면 <b>통째로</b> 바뀝니다. 출처는 선생님 화면에만 보입니다. 한 학생이 문제를 여러 개 풀고 같은 문제는 다시 나오지 않으므로 단계마다 10개 이상을 권합니다.`;
+    LT_SETS=info.all_settings||{word:info.settings||{}};
+    showLtSettings(LT_SEC_SEL);
+    LT_NEED = (LT_SETS.word||{}).need_ok!==false; $("ltsNeed").checked=LT_NEED; loadLtPermits();
   }catch(e){ console.warn(e); $("ltBank").innerHTML=`<span class="note">단어 은행을 불러오지 못했어요.</span>`; }
 }
+let LT_SETS={}, LT_SEC_SEL="word";
+function showLtSettings(sec){
+  LT_SEC_SEL=sec;
+  $("ltsSec").querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.sec===sec));
+  const st=LT_SETS[sec]||{};
+  $("ltsTotal").value=st.total??""; $("ltsMin").value=st.minutes??""; $("ltsUp").value=st.up_n??"";
+  $("ltsDown").value=st.down_n??""; $("ltsStart").value=st.start_level??""; $("ltsWin").value=st.window_n??"";
+  $("ltsMsg").textContent="";
+}
+$("ltsSec").querySelectorAll("button").forEach(b=>b.onclick=()=>showLtSettings(b.dataset.sec));
 $("ltsSave").onclick=async()=>{
   const v=id=>parseInt($(id).value,10);
   try{
-    await adminRpc("admin_lt_settings",{p_total:v("ltsTotal"),p_minutes:v("ltsMin"),p_up:v("ltsUp"),p_down:v("ltsDown"),p_start:v("ltsStart"),p_window:v("ltsWin"),p_need_ok:$("ltsNeed").checked});
+    await adminRpc("admin_lt_settings",{p_section:LT_SEC_SEL,p_total:v("ltsTotal"),p_minutes:v("ltsMin"),p_up:v("ltsUp"),p_down:v("ltsDown"),p_start:v("ltsStart"),p_window:v("ltsWin"),p_need_ok:$("ltsNeed").checked});
     LT_NEED=$("ltsNeed").checked; loadLtPermits();
+    Object.assign(LT_SETS[LT_SEC_SEL]||(LT_SETS[LT_SEC_SEL]={}),{total:v("ltsTotal"),minutes:v("ltsMin"),up_n:v("ltsUp"),down_n:v("ltsDown"),start_level:v("ltsStart"),window_n:v("ltsWin")});
     $("ltsMsg").style.color="var(--accent)"; $("ltsMsg").textContent="저장했어요. 새로 시작하는 테스트부터 적용됩니다.";
   }catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="저장하지 못했어요 — 숫자 범위를 확인해 주세요."; }
 };
@@ -1266,7 +1322,7 @@ $("ltFile").onchange=async e=>{
   const f=e.target.files[0], box=$("ltUpPrev"); LT_UP=null; if(!f) return;
   box.innerHTML=`<p class="note">읽는 중…</p>`;
   try{
-    if(!window.XLSX) await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+    if(!window.XLSX) await loadScript(XLSX_SRC);
     const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
     const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false});
     const out=[], bad=[], cnt=[0,0,0,0,0,0,0];
@@ -1289,6 +1345,93 @@ $("ltFile").onchange=async e=>{
       catch(err){ console.warn(err); $("ltUpGo").disabled=false; $("ltUpGo").textContent="다시 시도"; alert("올리지 못했어요: "+(err.message||err)); }
     };
   }catch(err){ console.warn(err); box.innerHTML=`<p class="note" style="color:var(--wrong)">파일을 읽지 못했어요. 엑셀(.xlsx) 파일인지 확인해 주세요.</p>`; }
+};
+
+/* ---- 독해 문제 은행 ----
+   양식: 단계 · 출처 · 유형 · 발문 · 주어진 글 · 지문 · ①~⑤ · 정답 (제목 줄로 열을 찾으므로 순서는 달라도 된다).
+   지문의 __밑줄__ 은 학생 화면에서 밑줄로 보인다. 출처는 학생에게 보내지 않는다. */
+const XLSX_SRC="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+const R_HEAD=["단계","출처","유형","발문","주어진 글","지문","①","②","③","④","⑤","정답"];
+$("ltRTpl").onclick=async()=>{
+  try{
+    if(!window.XLSX) await loadScript(XLSX_SRC);
+    const ex=[["고1 하","(예시 — 지우고 쓰세요) 2025 고1 3월 20번","주제","다음 글의 주제로 가장 적절한 것은?","",
+      "Many students think that sleep is a waste of time before an exam. However, the brain keeps working while we sleep. It sorts the information we learned during the day and stores the important parts.",
+      "the role of sleep in remembering what we learn","the reasons students feel stressed before exams","ways to study for a long time without rest","the danger of sleeping too much","the best time of day to take an exam",1],
+      ["고2 상","(예시 — 지우고 쓰세요) 2025 고2 6월 36번","순서","주어진 글 다음에 이어질 글의 순서로 가장 적절한 것은?","Before the invention of the clock, people measured time in many creative ways.",
+      "(A) Later, mechanical clocks appeared in European towns.\n(B) For example, ancient Egyptians used the shadow of a stick to follow the sun.\n(C) To solve this problem, people invented water clocks.",
+      "(A)-(C)-(B)","(B)-(A)-(C)","(B)-(C)-(A)","(C)-(A)-(B)","(C)-(B)-(A)",3]];
+    const wb=XLSX.utils.book_new();
+    const ws=XLSX.utils.aoa_to_sheet([R_HEAD,...ex]);
+    ws["!cols"]=[8,18,8,32,26,70,18,18,18,18,18,6].map(w=>({wch:w}));
+    XLSX.utils.book_append_sheet(wb,ws,"독해 문제");
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([
+      ["한 줄 = 한 문제. 첫 줄(제목 줄)은 그대로 두세요."],
+      ["단계: 1~6 또는 고1 하 · 고1 상 · 고2 하 · 고2 상 · 고3 하 · 고3 상"],
+      ["출처: 예) 2025 고2 6월 36번 — 선생님 화면에만 보입니다 (학생 화면에는 안 나옴)"],
+      ["발문 · 지문의 밑줄은 __이렇게__ 감쌉니다. 칸 안 줄바꿈(Alt+Enter)은 그대로 보입니다."],
+      ["주어진 글: 순서 · 삽입 문제의 상자 안 글. 다른 유형은 비워 두세요."],
+      ["①~⑤: 순서 그대로 나갑니다 (섞지 않음). 정답: 1~5"],
+      ["(예시 …)로 시작하는 출처 줄은 올릴 때 빠집니다."]]),"작성 방법");
+    saveXlsx(wb,"독해문제_양식.xlsx");
+  }catch(e){ console.warn(e); alert("양식을 만들지 못했어요."); }
+};
+// XLSX.writeFile 은 한글 파일 이름을 잃는 경우가 있어 직접 내려받기 링크를 만든다
+function saveXlsx(wb,name){
+  const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },1500);
+}
+function ansOf(t){ t=String(t==null?"":t).trim(); const i=LT_NUM.indexOf(t); if(i>=0) return i+1; const m=t.match(/^([1-5])/); return m?+m[1]:0; }
+$("ltRFile").onchange=async e=>{
+  const f=e.target.files[0], box=$("ltRUpPrev"); if(!f) return;
+  box.innerHTML=`<p class="note">읽는 중…</p>`;
+  try{
+    if(!window.XLSX) await loadScript(XLSX_SRC);
+    const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false});
+    const hi=rows.findIndex(r=>r.some(c=>String(c).trim()==="발문")&&r.some(c=>String(c).trim()==="지문"));
+    if(hi<0){ box.innerHTML=`<p class="note" style="color:var(--wrong)">제목 줄(발문 · 지문 …)을 찾지 못했어요. [⬇ 엑셀 양식 받기]의 양식을 써 주세요.</p>`; return; }
+    const H=rows[hi].map(c=>String(c).replace(/\s/g,""));
+    const col=n=>H.indexOf(n.replace(/\s/g,""));
+    const C={lv:col("단계"),src:col("출처"),type:col("유형"),q:col("발문"),given:col("주어진글"),p:col("지문"),ans:col("정답")};
+    const chCols=["①","②","③","④","⑤"].map(col);
+    const out=[], bad=[], cnt=[0,0,0,0,0,0,0]; let skipped=0;
+    rows.slice(hi+1).forEach((r,k)=>{
+      const g=i=>i>=0?String(r[i]??"").replace(/\r/g,"").trim():"";
+      if(!r.some(c=>String(c).trim())) return;
+      if(/^\(예시/.test(g(C.src))){ skipped++; return; }
+      const ch=chCols.map(g); while(ch.length&&!ch[ch.length-1]) ch.pop();
+      const it={lv:ltLevelOf(g(C.lv)),src:g(C.src),type:g(C.type),q:g(C.q),given:g(C.given),p:g(C.p),ch,ans:ansOf(g(C.ans))};
+      const why=!it.lv?"단계":!it.q?"발문":!it.p?"지문":(it.ch.length<2||it.ch.some(x=>!x))?"보기":(it.ans<1||it.ans>it.ch.length)?"정답":"";
+      if(why){ bad.push(`${hi+k+2}번째 줄 (${why}): ${clip(it.src||it.q,40)}`); return; }
+      out.push(it); cnt[it.lv]++;
+    });
+    box.innerHTML=`<div class="lvchips">${[1,2,3,4,5,6].map(l=>`<span class="lvchip"><b>${cnt[l]}</b>${lvText(l)}</span>`).join("")}<span class="lvchip"><b>${out.length}</b>전체</span></div>
+      ${skipped?`<p class="note">예시 줄 ${skipped}개는 뺐어요.</p>`:""}
+      ${bad.length?`<p class="note" style="color:var(--wrong)">읽지 못한 줄 ${bad.length}개 (빼고 넣습니다):<br>${bad.slice(0,8).map(esc).join("<br>")}${bad.length>8?"<br>…":""}</p>`:""}
+      <button class="btn-go" id="ltRUpGo" ${out.length?"":"disabled"}>이대로 독해 문제 은행 바꾸기 (${out.length}문제)</button>`;
+    $("ltRUpGo").onclick=async()=>{
+      if(!confirm(`독해 문제 은행을 이 파일의 ${out.length}문제로 통째로 바꿀까요?`)) return;
+      $("ltRUpGo").disabled=true; $("ltRUpGo").textContent="올리는 중…";
+      try{ const n=await adminRpc("admin_lt_reading_replace",{p_rows:out}); box.innerHTML=`<p class="note" style="color:var(--accent)">✓ ${n}문제로 바꿨어요.</p>`; $("ltRFile").value=""; loadLtInfo(); }
+      catch(err){ console.warn(err); $("ltRUpGo").disabled=false; $("ltRUpGo").textContent="다시 시도"; alert("올리지 못했어요: "+(err.message||err)); }
+    };
+  }catch(err){ console.warn(err); box.innerHTML=`<p class="note" style="color:var(--wrong)">파일을 읽지 못했어요. 엑셀(.xlsx) 파일인지 확인해 주세요.</p>`; }
+};
+function rMark(t){ return esc(t||"").replace(/__([^_](?:.*?[^_])?)__/g,"<u>$1</u>"); }
+$("ltRSampleBtn").onclick=async()=>{
+  const box=$("ltRSample"); box.innerHTML=`<p class="note">불러오는 중…</p>`;
+  try{
+    const qs=((await adminRpc("admin_lt_rsample",{p_level:+$("ltRSampleLv").value,p_n:2}))||[]).filter(Boolean);
+    box.innerHTML=qs.map(q=>{ const it=q.item||{};
+      return `<div class="rsmp"><div class="rs-src">${esc(it.source||"")} ${it.qtype?"· "+esc(it.qtype):""} · ${lvText(it.level)}</div>
+        <div class="rs-q">${rMark(it.question)}</div>${it.given?`<div class="rs-g">${rMark(it.given)}</div>`:""}
+        <div class="rs-p">${rMark(it.passage)}</div>
+        <ol>${q.opts.map((o,i)=>`<li class="${i===q.ok?"ok":""}">${String(o).trim()===LT_NUM[i]?LT_NUM[i]:LT_NUM[i]+" "+esc(o)}</li>`).join("")}</ol></div>`; }).join("")
+      || `<p class="note">독해 문제 은행이 비어 있어요.</p>`;
+  }catch(e){ box.innerHTML=`<p class="note">불러오지 못했어요.</p>`; }
 };
 
 // 학생 키(k1_…)는 PIN 이 드러나지 않는 긴 값이라 앞부분만 보여 준다 (동명이인 구분용)

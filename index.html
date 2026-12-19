@@ -275,6 +275,26 @@
   .lt-note.info{color:var(--ink-soft);font-weight:500}
   .lt-note.ok{color:var(--accent-ink)}
   .lt-end{display:block;margin:18px auto 0;font-size:13px;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
+  .lt-permit{margin-bottom:14px;text-align:center}
+  .lt-permit p{margin-bottom:12px;color:var(--ink-soft);line-height:1.65;font-size:14.5px}
+  .lt-permit.ok p{margin:0;color:var(--accent-ink);font-weight:700}
+  .lt-sec{margin-bottom:12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .lt-sec-t{flex:1;min-width:170px}
+  .lt-sec-t b{font-size:19px}
+  .lt-sec-m{font-size:13.5px;color:var(--ink-soft);margin-top:2px}
+  .lt-sec .lt-go{width:auto;padding:12px 24px;font-size:15px}
+  .lt-chip{font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;margin-left:8px;vertical-align:2px}
+  .lt-chip.done{background:var(--accent-soft);color:var(--accent-ink)}
+  .lt-chip.live{background:#f6edd8;color:#a06b12}
+  /* 독해 문제: 발문 · 주어진 글(상자) · 지문 */
+  .lt-rq{font-size:16.5px;font-weight:700;margin:14px 0 10px;line-height:1.55;word-break:keep-all}
+  .lt-given{border:1.5px solid var(--ink);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--card);
+    font-family:Georgia,"Times New Roman",serif;font-size:16px;line-height:1.75;white-space:pre-line;word-break:break-word}
+  .lt-psg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;
+    font-family:Georgia,"Times New Roman",serif;font-size:16.5px;line-height:1.85;white-space:pre-line;word-break:break-word}
+  .lt-rq u,.lt-psg u,.lt-given u{text-underline-offset:3px}
+  #ltOpts.one{grid-template-columns:1fr}
+  #ltOpts.one .opt{padding:13px 16px;font-size:15.5px}
   .lt-done{text-align:center;padding:26px 10px}
   .lt-done .big{font-size:44px;margin-bottom:6px}
   .lt-done p{color:var(--ink-soft);line-height:1.7}
@@ -658,19 +678,22 @@
 
   <!-- ============ SCREEN: 레벨 테스트 (입반 테스트) ============ -->
   <section id="screen-lt" class="hidden">
+    <!-- 첫 화면: 응시 허락 + 영역(단어 · 독해) 고르기 -->
+    <div id="ltHome" class="hidden">
+      <h1 class="title">레벨 테스트</h1>
+      <p class="subtitle">지금 실력에 맞는 단계를 찾는 테스트예요. 영역마다 한 번씩 볼 수 있어요.</p>
+      <div class="panel lt-permit hidden" id="ltPermit">
+        <p id="ltPermitText"></p>
+        <button class="lt-go" id="ltReq">시작 요청 보내기</button>
+      </div>
+      <div id="ltSecs"></div>
+    </div>
     <div id="ltIntro" class="hidden">
-      <h1 class="title">단어 레벨 테스트</h1>
+      <button class="back-btn" id="ltIntroBack">← 레벨 테스트</button>
+      <h1 class="title" id="ltIntroTitle"></h1>
       <p class="subtitle">지금 실력에 맞는 단계를 찾는 테스트예요.</p>
       <div class="panel">
-        <ul class="lt-rules">
-          <li>문제 <b id="ltTotal">100</b>개 · <b id="ltMin">15</b>분 · 보기 <b id="ltNch">8</b>개 중에서 알맞은 뜻 고르기</li>
-          <li>맞히면 점점 어려운 단어가, 틀리면 쉬운 단어가 나와요. 어려워져도 당황하지 마세요.</li>
-          <li>모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요.</li>
-          <li><b>pupil(학생x)</b>처럼 단어 옆에 <b>(…x)</b>가 있으면, 그 뜻 말고 <b>다른 뜻</b>을 고르세요.</li>
-          <li>맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요.</li>
-          <li>시작하면 시계가 멈추지 않아요. 창이 닫혀도 시간 안에 다시 들어오면 이어서 풀 수 있어요.</li>
-          <li>테스트는 <b>한 번만</b> 볼 수 있어요.</li>
-        </ul>
+        <ul class="lt-rules" id="ltRules"></ul>
         <button class="lt-go" id="ltStart">시작하기</button>
         <p class="lt-note" id="ltStartNote"></p>
       </div>
@@ -679,8 +702,15 @@
       <div class="stage">
         <div class="lt-top"><span id="ltCounter"></span><span>남은 시간 <span class="lt-clock" id="ltClock"></span></span></div>
         <div class="progress"><i id="ltBar"></i></div>
-        <div class="lt-word" id="ltWord"></div>
-        <div class="quiz-prompt">알맞은 뜻을 고르세요</div>
+        <div id="ltWordBox">
+          <div class="lt-word" id="ltWord"></div>
+          <div class="quiz-prompt">알맞은 뜻을 고르세요</div>
+        </div>
+        <div id="ltReadBox" class="hidden">
+          <div class="lt-rq" id="ltRq"></div>
+          <div class="lt-given hidden" id="ltGiven"></div>
+          <div class="lt-psg" id="ltPsg"></div>
+        </div>
         <div id="ltOpts"></div>
         <button class="lt-idk" id="ltIdk">잘 모르겠어요</button>
         <p class="lt-note" id="ltNote"></p>
@@ -690,8 +720,10 @@
     <div id="ltDone" class="hidden">
       <div class="panel lt-done">
         <div class="big">🎉</div>
-        <h1 class="title" style="font-size:24px">단어 레벨 테스트를 마쳤어요</h1>
+        <h1 class="title" style="font-size:24px" id="ltDoneTitle"></h1>
         <p id="ltDoneMsg"></p>
+        <button class="lt-go hidden" id="ltNext" style="margin-top:18px"></button>
+        <button class="lt-end" id="ltDoneHome">레벨 테스트 첫 화면으로</button>
       </div>
     </div>
     <div id="ltMsg" class="hidden"><div class="panel"><p class="psg-empty" id="ltMsgText"></p></div></div>
@@ -6675,7 +6707,7 @@ async function enterApp(data,key,name,btn){
     });
   } else if(params.get("go")==="leveltest"){
     setTab("level");
-    openLevelTest();
+    openLevelTest(params.get("g"));
   } else if(params.get("go")==="grammar"){
     setTab("grammar");
     const g=params.get("g");
@@ -7300,76 +7332,162 @@ $("gramResAgain").onclick=()=>beginGram(buildGramQs(gram.rows));
 $("gramResSetup").onclick=()=>openGramGroup(gram.group);
 
 /* ---------- 레벨 테스트 (입반 테스트) ----------
-   채점은 서버가 한다 (supabase/migrations/20261218_1_레벨테스트.sql).
-   화면에는 단어와 보기만 오고 정답 위치는 오지 않는다. 맞았는지도 알려 주지 않는다.
+   영역: word(단어) · reading(독해, 모의고사 객관식). 채점은 서버가 한다 (supabase/migrations/20261218_1_레벨테스트.sql).
+   화면에는 문제와 보기만 오고 정답 위치는 오지 않는다. 맞았는지도 알려 주지 않는다.
    시계는 서버의 마감 시각 기준 — 창을 닫았다 와도 시간 안이면 보던 문제부터 이어서 푼다.
-   주소에 ?go=leveltest 를 붙이면 입장하자마자 이 화면이 열린다 (상담실 태블릿 · QR). */
-const lt={v:null, timer:null, poll:null, endAt:0, busy:false};
+   선생님 허락(설정)이 켜져 있으면 첫 화면에서 [시작 요청 보내기] → 관리 화면 [허락] → [시작하기].
+   허락 한 번으로 12시간 동안 단어 · 독해를 다 볼 수 있다.
+   주소에 ?go=leveltest 를 붙이면 입장하자마자 이 화면 (&g=word|reading 이면 그 영역). */
+const LT_SEC={
+  word:{name:"단어", title:"단어 레벨 테스트",
+    meta:v=>`${v.total}문항 · ${v.minutes}분 · 보기 ${v.n_choices||8}개 중에서 뜻 고르기`,
+    rules:v=>[`문제 <b>${v.total}</b>개 · <b>${v.minutes}</b>분 · 보기 <b>${v.n_choices||8}</b>개 중에서 알맞은 뜻 고르기`,
+      "맞히면 점점 어려운 단어가, 틀리면 쉬운 단어가 나와요. 어려워져도 당황하지 마세요.",
+      "모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요.",
+      "<b>pupil(학생x)</b>처럼 단어 옆에 <b>(…x)</b>가 있으면, 그 뜻 말고 <b>다른 뜻</b>을 고르세요."]},
+  reading:{name:"독해", title:"독해 레벨 테스트",
+    meta:v=>`모의고사 ${v.total}문항 · ${v.minutes}분 · 5지선다`,
+    rules:v=>[`모의고사 문제 <b>${v.total}</b>개 · <b>${v.minutes}</b>분 · 5지선다`,
+      "맞히면 점점 어려운 지문이, 틀리면 쉬운 지문이 나와요. 어려워져도 당황하지 마세요.",
+      "모르는 문제는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요."]}
+};
+const LT_COMMON=["맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요.",
+  "시작하면 시계가 멈추지 않아요. 창이 닫혀도 시간 안에 다시 들어오면 이어서 풀 수 있어요.",
+  "테스트는 영역마다 <b>한 번만</b> 볼 수 있어요."];
+const LT_NUM=["①","②","③","④","⑤","⑥","⑦","⑧"];
+const lt={home:null, sec:null, v:null, timer:null, poll:null, endAt:0, busy:false};
 async function ltRpc(fn,args){
   const {data,error}=await sb.rpc(fn,{p_key:student.key,...args});
   if(error) throw error;
   return data;
 }
-function ltPane(id){ ["ltIntro","ltTest","ltDone","ltMsg"].forEach(p=>$(p).classList.toggle("hidden",p!==id)); }
+function ltPane(id){ ["ltHome","ltIntro","ltTest","ltDone","ltMsg"].forEach(p=>$(p).classList.toggle("hidden",p!==id)); }
 function ltMsg(html){ ltStopClock(); ltStopPoll(); ltPane("ltMsg"); $("ltMsgText").innerHTML=html; }
-/* 선생님 허락을 기다리는 동안 4초마다 확인한다 (허락되면 [시작하기]가 저절로 켜진다) */
-function ltStartPoll(){
-  if(lt.poll) return;
-  lt.poll=setInterval(async()=>{
-    if(curScreen!=="lt"||!lt.v||lt.v.status!=="waiting"){ ltStopPoll(); return; }
-    try{ const v=await ltRpc("lt_state",{p_section:"word"}); if(v&&v.status!=="waiting") ltRender(v); }catch(e){}
-  },4000);
-}
-function ltStopPoll(){ if(lt.poll){ clearInterval(lt.poll); lt.poll=null; } }
-async function openLevelTest(){
-  setGoUrl("leveltest");
+const ltNotStarted=s=>s&&["none","locked","waiting"].includes(s.status);
+// 지문 · 발문의 __밑줄__
+// (빈칸 문제의 ____ 처럼 밑줄 문자만 있는 것은 그대로 둔다)
+function ltMark(t){ return esc(t||"").replace(/__([^_](?:.*?[^_])?)__/g,"<u>$1</u>"); }
+
+/* 첫 화면 (영역 카드) — sec 가 있으면 그 영역으로 바로 */
+async function openLevelTest(sec){
+  setGoUrl("leveltest",sec||null);
   show("lt");
   ltMsg("불러오는 중…");
   if(!sb||!student.key){
     ltMsg("이번 접속은 기록을 저장할 수 없어서 레벨 테스트를 볼 수 없어요.<br>로그아웃한 뒤 이름과 PIN으로 다시 들어와 주세요.");
     return;
   }
-  try{ ltRender(await ltRpc("lt_state",{p_section:"word"})); }
-  catch(e){ console.warn("레벨 테스트 불러오기 실패",e); ltMsg("레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
+  try{
+    const h=await ltRpc("lt_home",{});
+    if(!h){ ltMsg("입장 정보를 확인하지 못했어요. 로그아웃한 뒤 다시 들어와 주세요."); return; }
+    const s=sec&&(h.sections||[]).find(x=>x.section===sec&&x.status!=="nowords"&&x.status!=="closed");
+    if(s&&!(ltNotStarted(s)&&h.permit!=="none")){ lt.home=h; ltRender(s); }
+    else ltRenderHome(h);
+  }catch(e){ console.warn("레벨 테스트 불러오기 실패",e); ltMsg("레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
 }
+function ltRenderHome(h){
+  const was=lt.home&&lt.home.permit;
+  lt.home=h; lt.v=null; lt.sec=null;
+  setGoUrl("leveltest");
+  if($("ltHome").classList.contains("hidden")) window.scrollTo(0,0);   // 4초 확인으로 다시 그릴 때는 그대로
+  ltStopClock(); ltPane("ltHome");
+  const secs=(h.sections||[]).filter(s=>s.status!=="nowords"&&s.status!=="closed");
+  const need=h.permit!=="none" && secs.some(ltNotStarted);
+  const box=$("ltPermit"), btn=$("ltReq"), txt=$("ltPermitText");
+  box.classList.toggle("hidden", !need && !(was==="waiting"&&h.permit==="none"));
+  box.classList.toggle("ok", !need);
+  btn.classList.toggle("hidden", !need);
+  if(h.permit==="locked"){
+    txt.innerHTML="레벨 테스트는 <b>선생님이 허락하면</b> 시작할 수 있어요.";
+    btn.disabled=false; btn.textContent="시작 요청 보내기";
+  }else if(h.permit==="waiting"){
+    txt.innerHTML="요청을 보냈어요. 선생님이 허락하면 이 화면에서 바로 [시작하기]가 켜져요.";
+    btn.disabled=true; btn.textContent="선생님 허락을 기다리는 중…";
+  }else txt.innerHTML="선생님이 허락했어요! 아래에서 영역을 골라 시작하세요.";
+  if(!secs.length){
+    $("ltSecs").innerHTML=`<div class="panel"><p class="psg-empty">레벨 테스트가 아직 준비되지 않았어요. 선생님께 말씀해 주세요.</p></div>`;
+  }else{
+    $("ltSecs").innerHTML=secs.map(s=>{
+      const m=LT_SEC[s.section]||{name:s.section,meta:()=>""};
+      let chip="", meta=ltNotStarted(s)?m.meta(s):"", go="";
+      if(s.status==="done"){ chip=`<span class="lt-chip done">마침 ✓</span>`; meta=`${s.n_done} / ${s.total} 문제를 풀었어요`; go=`<button class="lt-go" disabled>마침</button>`; }
+      else if(s.status==="active"){ chip=`<span class="lt-chip live">푸는 중</span>`; meta=`${s.total}문항 중 ${s.n_done}개 풀었어요`; go=`<button class="lt-go" data-sec="${s.section}">이어서 풀기</button>`; }
+      else go=`<button class="lt-go" data-sec="${s.section}" ${h.permit==="none"?"":"disabled"}>시작하기</button>`;
+      return `<div class="panel lt-sec"><div class="lt-sec-t"><b>${m.name}</b>${chip}<div class="lt-sec-m">${meta}</div></div>${go}</div>`;
+    }).join("");
+    $("ltSecs").querySelectorAll("button[data-sec]").forEach(b=>b.onclick=()=>ltOpenSection(b.dataset.sec));
+  }
+  if(h.permit==="waiting") ltStartPoll(); else ltStopPoll();
+}
+async function ltOpenSection(sec){
+  try{ lt.sec=sec; ltRender(await ltRpc("lt_state",{p_section:sec})); }
+  catch(e){ console.warn(e); ltMsg("레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
+}
+/* 선생님 허락을 기다리는 동안 4초마다 확인한다 (허락되면 [시작하기]가 저절로 켜진다) */
+function ltStartPoll(){
+  if(lt.poll) return;
+  lt.poll=setInterval(async()=>{
+    if(curScreen!=="lt"||!lt.home||lt.home.permit!=="waiting"||$("ltHome").classList.contains("hidden")){ ltStopPoll(); return; }
+    try{ const h=await ltRpc("lt_home",{}); if(h&&h.permit!=="waiting") ltRenderHome(h); }catch(e){}
+  },4000);
+}
+function ltStopPoll(){ if(lt.poll){ clearInterval(lt.poll); lt.poll=null; } }
+
+/* 한 영역의 화면: 안내 · 문제 · 마침 */
 function ltRender(v){
-  const was=lt.v&&lt.v.status;
   lt.v=v;
   if(!v){ ltMsg("입장 정보를 확인하지 못했어요. 로그아웃한 뒤 다시 들어와 주세요."); return; }
-  // none = 시작 가능 · locked = 선생님 허락 필요(요청 전) · waiting = 요청함, 허락 기다림
-  if(v.status==="none"||v.status==="locked"||v.status==="waiting"){
-    ltStopClock(); ltPane("ltIntro");
-    $("ltTotal").textContent=v.total; $("ltMin").textContent=v.minutes; $("ltNch").textContent=v.n_choices||8;
-    const b=$("ltStart"), n=$("ltStartNote");
-    b.disabled = v.status==="waiting";
-    b.textContent = {none:"시작하기", locked:"시작 요청 보내기", waiting:"선생님 허락을 기다리는 중…"}[v.status];
-    n.className = "lt-note "+(v.status==="none"?"ok":"info");
-    n.innerHTML = v.status==="locked" ? "레벨 테스트는 <b>선생님이 허락하면</b> 시작할 수 있어요."
-      : v.status==="waiting" ? "요청을 보냈어요. 선생님이 허락하면 이 화면에서 바로 [시작하기]가 켜져요."
-      : (was==="waiting" ? "선생님이 허락했어요! [시작하기]를 누르세요." : "");
-    if(v.status==="waiting") ltStartPoll(); else ltStopPoll();
+  lt.sec=v.section||lt.sec||"word";
+  const m=LT_SEC[lt.sec]||LT_SEC.word;
+  ltStopPoll();
+  if(ltNotStarted(v)){
+    if(v.status!=="none"){ openLevelTest(); return; }          // 허락이 필요하면 첫 화면(요청 상자)으로
+    ltStopClock(); ltPane("ltIntro"); setGoUrl("leveltest",lt.sec); window.scrollTo(0,0);
+    $("ltIntroTitle").textContent=m.title;
+    $("ltRules").innerHTML=[...m.rules(v),...LT_COMMON].map(x=>`<li>${x}</li>`).join("");
+    $("ltStart").disabled=false; $("ltStartNote").textContent="";
     return;
   }
-  ltStopPoll();
   if(v.status==="done"){
-    ltStopClock(); ltPane("ltDone");
+    ltStopClock(); ltPane("ltDone"); setGoUrl("leveltest"); window.scrollTo(0,0);
+    $("ltDoneTitle").textContent=`${m.title}를 마쳤어요`;
     $("ltDoneMsg").innerHTML=`${v.n_done} / ${v.total} 문제를 풀었어요. 수고했어요!<br>결과는 선생님이 알려 주실 거예요.`;
+    $("ltNext").classList.add("hidden");
+    ltRpc("lt_home",{}).then(h=>{                                 // 아직 안 본 영역이 있으면 [다음: …]
+      lt.home=h;
+      const nx=((h&&h.sections)||[]).find(s=>s.status==="active"||(ltNotStarted(s)&&h.permit==="none"));
+      if(!nx||curScreen!=="lt"||$("ltDone").classList.contains("hidden")) return;
+      const b=$("ltNext"); b.classList.remove("hidden");
+      b.textContent=`다음: ${(LT_SEC[nx.section]||{title:nx.section}).title} →`;
+      b.onclick=()=>ltOpenSection(nx.section);
+    }).catch(()=>{});
     return;
   }
   if(v.status!=="active"||!v.q){ ltMsg("레벨 테스트가 아직 준비되지 않았어요. 선생님께 말씀해 주세요."); return; }
-  ltPane("ltTest");
+  ltPane("ltTest"); setGoUrl("leveltest",lt.sec);
   lt.endAt=Date.now()+v.remain*1000;
   ltTick();
   if(!lt.timer) lt.timer=setInterval(ltTick,500);
   $("ltCounter").textContent=`${v.n_done+1} / ${v.total}`;
   $("ltBar").style.width=(v.n_done/v.total*100)+"%";
-  $("ltWord").textContent=v.q.word;
+  const it=v.q.item, rd=!!it;
+  $("ltWordBox").classList.toggle("hidden",rd);
+  $("ltReadBox").classList.toggle("hidden",!rd);
+  if(rd){
+    $("ltRq").innerHTML=ltMark(it.question);
+    $("ltGiven").classList.toggle("hidden",!it.given);
+    $("ltGiven").innerHTML=it.given?ltMark(it.given):"";
+    $("ltPsg").innerHTML=ltMark(it.passage);
+  }else $("ltWord").textContent=v.q.word;
   const box=$("ltOpts"); box.innerHTML="";
+  box.classList.toggle("one",rd);
   box.classList.add("fresh");                                         // 앞 문제를 누른 자리에 hover 가 남지 않게
   box.addEventListener("mousemove",()=>box.classList.remove("fresh"),{once:true});
   v.q.opts.forEach((o,i)=>{
     const b=document.createElement("button");
-    b.className="opt"; b.textContent=o;
+    b.className="opt";
+    // 독해 보기는 ①~⑤ 를 붙인다 (어법 · 삽입처럼 보기가 번호뿐이면 번호만)
+    b.textContent= rd ? (String(o).trim()===LT_NUM[i] ? LT_NUM[i] : `${LT_NUM[i]}  ${o}`) : o;
     b.onclick=()=>ltPick(i,b);
     box.appendChild(b);
   });
@@ -7385,7 +7503,7 @@ function ltTick(){
   c.classList.toggle("low",left<=60);
   if(ms<=0){
     ltStopClock();
-    ltRpc("lt_finish",{p_sid:lt.v.sid}).then(ltRender,e=>{ console.warn(e); openLevelTest(); });
+    ltRpc("lt_finish",{p_sid:lt.v.sid}).then(ltRender,e=>{ console.warn(e); openLevelTest(lt.sec); });
   }
 }
 async function ltPick(i,btn){
@@ -7405,16 +7523,21 @@ async function ltPick(i,btn){
   lt.busy=false;
 }
 $("ltIdk").onclick=()=>ltPick(-1,null);
+$("ltReq").onclick=async()=>{
+  const b=$("ltReq"); b.disabled=true;
+  try{ const h=await ltRpc("lt_request",{}); if(h) ltRenderHome(h); else openLevelTest(); }
+  catch(e){ console.warn(e); b.disabled=false; $("ltPermitText").innerHTML="<span style='color:var(--wrong)'>보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.</span>"; }
+};
 $("ltStart").onclick=async()=>{
-  const b=$("ltStart"), st=lt.v&&lt.v.status;
-  if(st==="waiting") return;
-  b.disabled=true;
-  try{ ltRender(await ltRpc(st==="locked"?"lt_request":"lt_start",{p_section:"word"})); }
+  const b=$("ltStart"); b.disabled=true;
+  try{ ltRender(await ltRpc("lt_start",{p_section:lt.sec||"word"})); }
   catch(e){
     console.warn(e); b.disabled=false;
-    const n=$("ltStartNote"); n.className="lt-note"; n.textContent="보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.";
+    const n=$("ltStartNote"); n.className="lt-note"; n.textContent="시작하지 못했어요. 잠시 뒤에 다시 눌러 주세요.";
   }
 };
+$("ltIntroBack").onclick=()=>openLevelTest();
+$("ltDoneHome").onclick=()=>openLevelTest();
 $("ltEnd").onclick=async()=>{
   const v=lt.v; if(!v||v.status!=="active"||lt.busy) return;
   const left=v.total-v.n_done;
@@ -7423,7 +7546,7 @@ $("ltEnd").onclick=async()=>{
 };
 // 휴대폰에서 다른 앱에 갔다 오면 시계가 밀릴 수 있어 서버 시각으로 다시 맞춘다
 document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden && curScreen==="lt" && lt.v && lt.v.status==="active" && !lt.busy) openLevelTest();
+  if(!document.hidden && curScreen==="lt" && lt.v && lt.v.status==="active" && !lt.busy) ltOpenSection(lt.sec);
 });
 
 /* 헤더 탭: 같은 페이지 안에서 바뀐다 (점수 확인은 성적 사이트 링크) */
