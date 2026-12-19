@@ -428,7 +428,7 @@
     <button class="tab-btn active" id="tabVocab">단어 공부</button>
     <button class="tab-btn" id="tabPassage">지문 공부</button>
     <button class="tab-btn" id="tabGrammar">어법 공부</button>
-    <button class="tab-btn" id="tabLevel">레벨 테스트</button>
+    <button class="tab-btn hidden" id="tabLevel">레벨 테스트</button>
   </div>
 </header>
 
@@ -2634,6 +2634,7 @@ async function enterApp(data,key,name,btn){
   if(btn){ btn.disabled=false; btn.textContent="입장하기"; }
   buildHome();
   $("tabNav").classList.add("show");   // 입장한 뒤에만 탭을 보인다
+  ltProbe();                           // 레벨 테스트 SQL 이 DB 에 있을 때만 [레벨 테스트] 탭을 보인다
   setTab("vocab");
   // 점수 사이트의 [📜 지문 공부] 탭에서 왔거나 지문 화면에서 새로고침했으면 (?go=passage&g=시험&p=지문)
   // 그 자리로 돌아간다
@@ -3178,6 +3179,17 @@ async function ltRpc(fn,args){
   if(error) throw error;
   return data;
 }
+/* 레벨 테스트 SQL(supabase/migrations/20261218_1_레벨테스트.sql)이 아직 DB 에 없으면 탭을 숨긴다.
+   선생님이 SQL 을 실행하면 다음 입장부터 저절로 보인다. (확인을 못 하면 — 인터넷 등 — 그냥 보인다) */
+const ltMissing=e=>/PGRST202|Could not find the function/i.test(`${(e&&e.code)||""} ${(e&&e.message)||""}`);
+async function ltProbe(){
+  let ok=true;
+  if(sb&&student.key){
+    try{ const {error}=await sb.rpc("lt_home",{p_key:student.key}); if(ltMissing(error)) ok=false; }catch(e){}
+  }
+  $("tabLevel").classList.toggle("hidden",!ok);
+  return ok;
+}
 function ltPane(id){ ["ltHome","ltIntro","ltTest","ltDone","ltMsg"].forEach(p=>$(p).classList.toggle("hidden",p!==id)); }
 function ltMsg(html){ ltStopClock(); ltStopPoll(); ltPane("ltMsg"); $("ltMsgText").innerHTML=html; }
 const ltNotStarted=s=>s&&["none","locked","waiting"].includes(s.status);
@@ -3200,7 +3212,11 @@ async function openLevelTest(sec){
     const s=sec&&(h.sections||[]).find(x=>x.section===sec&&x.status!=="nowords"&&x.status!=="closed");
     if(s&&!(ltNotStarted(s)&&h.permit!=="none")){ lt.home=h; ltRender(s); }
     else ltRenderHome(h);
-  }catch(e){ console.warn("레벨 테스트 불러오기 실패",e); ltMsg("레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
+  }catch(e){
+    console.warn("레벨 테스트 불러오기 실패",e);
+    ltMsg(ltMissing(e) ? "레벨 테스트가 아직 준비되지 않았어요. 선생님께 말씀해 주세요."
+                       : "레벨 테스트를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요.");
+  }
 }
 function ltRenderHome(h){
   const was=lt.home&&lt.home.permit;
