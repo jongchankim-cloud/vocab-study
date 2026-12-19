@@ -139,8 +139,9 @@ language sql immutable set search_path = '' as $$
    where f <> '';
 $$;
 
+-- 소유자 권한: 관리자 함수를 거치지 않고 표에 직접 넣어도(REST) private 함수를 부를 수 있게 (20261219_1 참고)
 create or replace function private.lt_prep_word() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
   g1 text;
   t  text;
