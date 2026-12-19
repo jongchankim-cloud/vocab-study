@@ -192,7 +192,7 @@
   <section id="screen-gate">
     <div class="gate-wrap">
       <h1 class="title" style="text-align:center">관리자 확인</h1>
-      <p class="subtitle" style="text-align:center">성적 사이트 관리자 비밀번호로 들어갑니다.</p>
+      <p class="subtitle" style="text-align:center">성적 사이트 관리자 비밀번호로 들어갑니다.<span id="gateLt" class="hidden"><br>들어가면 <b>레벨 테스트</b> 화면이 바로 열립니다.</span></p>
       <div class="panel">
         <div class="fld">
           <span style="text-align:center">관리자 비밀번호</span>
@@ -494,7 +494,8 @@ async function enter(){
   $("rosterBtn").onclick=openRoster;
   $("logout").onclick=()=>lockAdmin("");
   await loadAll();
-  show("list");
+  // 성적 사이트 관리 화면의 [📝 레벨 테스트 ↗] 로 왔으면 (admin.html#lt) 곧장 레벨 테스트 화면
+  if(location.hash==="#lt") openLt(); else show("list");
 }
 
 /* ---- load ---- */
@@ -1439,6 +1440,7 @@ function shortKey(k){ k=String(k||""); return /^k1_/.test(k) ? "#"+k.slice(3,9) 
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));}
 
 /* ---- init ---- */
+if(location.hash==="#lt") $("gateLt").classList.remove("hidden");
 show("gate");
 $("pin").focus();
 </script>
