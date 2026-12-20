@@ -131,6 +131,9 @@
   .ltbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   .ltbl tr.click{cursor:pointer}
   .ltbl tr.click:hover td{background:var(--accent-soft)}
+  .ltbl .retake{padding:5px 10px;font-size:12.5px;border:1px solid var(--accent);color:var(--accent);border-radius:8px;background:var(--card);white-space:nowrap}
+  .ltbl .retake:hover{background:var(--accent);color:#fff}
+  .att{font-size:11.5px;font-weight:700;color:var(--ink-soft);border:1px solid var(--line);border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap}
   .ltbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
   .ltbl.small{font-size:13px;min-width:0}
   .ltbl.small td{padding:7px 8px}
@@ -357,7 +360,7 @@
     <div class="panel">
       <div class="bar">
         <input class="search" id="ltSearch" placeholder="이름으로 검색">
-        <label class="note" style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="ltShowArch"> 다시 응시로 보관한 기록도 보기</label>
+        <label class="note" style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="ltShowArch"> 재시험으로 보관한 이전 기록도 보기</label>
         <button class="refresh" id="ltRefresh">↻ 새로고침</button>
       </div>
       <div class="scroll-x" id="ltList"></div>
@@ -440,10 +443,10 @@
     <div class="panel" id="ltReport"></div>
     <div class="bar no-print" style="margin-top:14px">
       <button class="refresh" id="ltdPrint">🖨 인쇄 · PDF (상담용)</button>
-      <button class="refresh" id="ltdRetake">다시 응시 허용</button>
+      <button class="refresh" id="ltdRetake">재시험 허용 (이 영역)</button>
       <button class="refresh" id="ltdDelete" style="color:var(--wrong);border-color:var(--wrong)">기록 삭제</button>
     </div>
-    <p class="note no-print" style="margin-top:8px"><b>다시 응시 허용</b>은 이 기록을 보관함으로 옮기고 학생이 새로 시작할 수 있게 합니다 (기록은 남음).
+    <p class="note no-print" style="margin-top:8px"><b>재시험 허용</b>은 이 기록을 '이전 기록'으로 보관하고(지워지지 않음) 학생이 이 영역을 처음부터 다시 볼 수 있게 합니다 (응시 허락도 같이 · 12시간).
       <b>기록 삭제</b>는 완전히 지웁니다 — 선생님이 시험 삼아 본 기록을 지울 때 쓰세요.</p>
   </section>
 
@@ -1114,7 +1117,7 @@ function optLabel(i,o){ o=String(o||"").trim(); return o===LT_NUM[i] ? LT_NUM[i]
 function mmss(sec){ if(sec==null) return "–"; sec=Math.max(0,Math.round(sec)); return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`; }
 function ymdhm(t){ const d=new Date(t); return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
 function ltStatus(r){
-  if(r.archived) return `<span class="st arch">보관</span>`;
+  if(r.archived) return `<span class="st arch">이전 기록</span>`;
   if(!r.finished_at) return `<span class="st live">푸는 중 ${r.n_done}/${r.total}</span>`;
   const x=r.result||{};
   if(x.timed_out) return `<span class="st cut">시간 종료</span>`;
@@ -1172,18 +1175,41 @@ async function loadLtList(){
   try{ LT_ROWS=await adminRpc("admin_lt_list")||[]; renderLtList(); }
   catch(e){ console.warn(e); $("ltList").innerHTML=`<div class="empty-state"><div class="e-ic">⚠️</div>불러오지 못했어요.<br>레벨 테스트 SQL(20261218_1_레벨테스트.sql)을 적용했는지 확인해 주세요.</div>`; }
 }
+// 같은 학생 · 같은 영역의 몇 번째 응시인지 (보관한 기록 포함, 시작한 순서)
+function ltAttempt(r){
+  const same=LT_ROWS.filter(x=>x.student_key===r.student_key&&x.section===r.section)
+                    .sort((a,b)=>String(a.started_at).localeCompare(String(b.started_at)));
+  return {n:same.indexOf(r)+1, of:same.length};
+}
+function ltAttTag(r){ const a=ltAttempt(r); return a.of>1?`<span class="att">${a.n}회차</span>`:""; }
+// 재시험 허용: 이 기록을 보관하고(남음) 같은 영역을 처음부터 다시 볼 수 있게 + 응시 허락
+async function ltRetake(r){
+  const sec=SEC_NAME[r.section]||"";
+  const live=!r.finished_at&&!r.archived;
+  if(!confirm(`${r.name} 학생이 ${sec} 레벨 테스트를 다시 볼 수 있게 할까요?\n`
+      +(live?"지금 푸는 중인 테스트는 여기서 끝내고 보관합니다.\n":"")
+      +"지금 기록은 '이전 기록'으로 남고(목록 위 체크로 볼 수 있음), 응시 허락도 같이 줍니다 (12시간).")) return false;
+  try{ await adminRpc("admin_lt_archive",{p_sid:r.id}); return true; }
+  catch(e){ alert("바꾸지 못했어요."); return false; }
+}
 function renderLtList(){
   const q=($("ltSearch").value||"").trim().toLowerCase(), arch=$("ltShowArch").checked;
   const rows=LT_ROWS.filter(r=>(arch||!r.archived) && r.name.toLowerCase().includes(q));
   if(!rows.length){ $("ltList").innerHTML=`<div class="empty-state"><div class="e-ic">📝</div>${LT_ROWS.length?"검색 결과가 없습니다.":"아직 레벨 테스트를 본 학생이 없어요."}</div>`; return; }
-  $("ltList").innerHTML=`<table class="ltbl"><thead><tr><th>이름</th><th>영역</th><th>응시</th><th>상태</th><th>최종 단계</th><th>정답</th><th>걸린 시간</th></tr></thead><tbody>${
+  $("ltList").innerHTML=`<table class="ltbl"><thead><tr><th>이름</th><th>영역</th><th>응시</th><th>상태</th><th>최종 단계</th><th>정답</th><th>걸린 시간</th><th>재시험</th></tr></thead><tbody>${
     rows.map((r,i)=>{ const x=r.result||{};
       const fin=r.finished_at ? `<b>${lvText(x.final_level)}</b>${x.avg_last!=null?` <span class="note">(평균 ${Number(x.avg_last).toFixed(1)})</span>`:""}` : `<span class="note">지금 ${lvText(r.level)}</span>`;
       const ok=r.n_done ? `${r.n_ok} / ${r.n_done} <span class="note">(${Math.round(r.n_ok/r.n_done*100)}%)</span>` : "–";
       return `<tr class="click" data-i="${LT_ROWS.indexOf(r)}"><td><b>${esc(r.name)}</b> <span class="note">${esc(shortKey(r.student_key))}</span></td>
-        <td>${secTag(r.section)}</td><td class="num">${ymdhm(r.started_at)}</td><td>${ltStatus(r)}</td><td>${fin}</td><td class="num">${ok}</td>
-        <td class="num">${r.finished_at?mmss(x.seconds):"–"}</td></tr>`; }).join("")}</tbody></table>`;
+        <td>${secTag(r.section)}${ltAttTag(r)}</td><td class="num">${ymdhm(r.started_at)}</td><td>${ltStatus(r)}</td><td>${fin}</td><td class="num">${ok}</td>
+        <td class="num">${r.finished_at?mmss(x.seconds):"–"}</td>
+        <td>${r.archived?`<span class="note">–</span>`:`<button class="retake" data-i="${LT_ROWS.indexOf(r)}">재시험 허용</button>`}</td></tr>`; }).join("")}</tbody></table>`;
   $("ltList").querySelectorAll("tr.click").forEach(tr=>tr.onclick=()=>openLtDetail(LT_ROWS[+tr.dataset.i].id));
+  $("ltList").querySelectorAll("button.retake").forEach(b=>b.onclick=async ev=>{
+    ev.stopPropagation();                                   // 줄을 눌러 결과 화면으로 가지 않게
+    b.disabled=true;
+    if(await ltRetake(LT_ROWS[+b.dataset.i])){ loadLtList(); loadLtPermits(); } else b.disabled=false;
+  });
 }
 $("ltSearch").addEventListener("input",renderLtList);
 $("ltShowArch").onchange=renderLtList;
@@ -1196,12 +1222,13 @@ async function openLtDetail(id){
   catch(e){ $("ltReport").innerHTML=`<p class="note">불러오지 못했어요.</p>`; return; }
   if(!LT_CUR){ $("ltReport").innerHTML=`<p class="note">기록이 없어요 (지워졌을 수 있어요).</p>`; return; }
   renderLtReport(LT_CUR);
+  $("ltdRetake").classList.toggle("hidden",!!LT_CUR.archived);   // 이미 보관한(이전) 기록은 재시험 버튼 없음
 }
 $("ltdBack").onclick=()=>{ show("lt"); loadLtList(); };
 $("ltdPrint").onclick=()=>window.print();
 $("ltdRetake").onclick=async()=>{
-  if(!LT_CUR||!confirm(`${LT_CUR.name} 학생이 레벨 테스트를 처음부터 다시 볼 수 있게 할까요?\n지금 기록은 보관함에 남고, 응시 허락도 같이 줍니다.`)) return;
-  try{ await adminRpc("admin_lt_archive",{p_sid:LT_CUR.id}); alert("다시 응시할 수 있게 했어요."); show("lt"); loadLtList(); }catch(e){ alert("바꾸지 못했어요."); }
+  if(!LT_CUR) return;
+  if(await ltRetake(LT_CUR)){ alert("재시험을 볼 수 있게 했어요. 학생 화면에서 그 영역을 다시 시작할 수 있어요."); show("lt"); loadLtList(); loadLtPermits(); }
 };
 $("ltdDelete").onclick=async()=>{
   if(!LT_CUR||!confirm(`${LT_CUR.name} 학생의 이 레벨 테스트 기록을 완전히 지울까요?\n되돌릴 수 없습니다.`)) return;
@@ -1217,7 +1244,7 @@ function renderLtReport(d){
     ? `<div class="n">${lvText(x.final_level)}</div><div class="s">최근 ${Math.min(win,x.n_done||0)}문항 평균 단계 ${x.avg_last!=null?Number(x.avg_last).toFixed(1):"–"}</div>`
     : `<div class="n">푸는 중</div><div class="s">지금 ${lvText(d.level)}</div>`;
   $("ltReport").innerHTML=`
-    <div class="rp-head"><span class="dn">${esc(d.name)}</span><span class="dd">${SEC_NAME[d.section]||""} 레벨 테스트 · ${ymdhm(d.started_at)} · ${ltStatus(d)}</span></div>
+    <div class="rp-head"><span class="dn">${esc(d.name)}</span><span class="dd">${SEC_NAME[d.section]||""} 레벨 테스트${(()=>{ const r=LT_ROWS.find(x=>x.id===d.id); return r?ltAttTag(r):""; })()} · ${ymdhm(d.started_at)} · ${ltStatus(d)}</span></div>
     <div class="rp-big">
       <div class="stat main"><div class="l">최종 단계</div>${main}</div>
       <div class="stat"><div class="l">푼 문제</div><div class="n">${nDone} / ${d.total}</div></div>
