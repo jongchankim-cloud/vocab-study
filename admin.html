@@ -432,6 +432,8 @@
       </div>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
         <input type="checkbox" id="ltsNeed"> <b>선생님이 허락한 학생만 시작할 수 있게</b> <span style="color:var(--ink-soft)">(단어 · 독해 공통 · 끄면 누구나 바로 시작)</span></label>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
+        <input type="checkbox" id="ltsShow"> <b>학생에게 결과 보여 주기</b> <span style="color:var(--ink-soft)">(단어 · 독해 공통 · 최종 단계 · 맞힌 수 · 단계별 정답률 — 문항별 정답은 안 보임)</span></label>
       <button class="btn-go" id="ltsSave">설정 저장</button>
       <span class="note" id="ltsMsg" style="margin-left:10px"></span>
     </div>
@@ -1330,6 +1332,7 @@ async function loadLtInfo(){
     LT_SETS=info.all_settings||{word:info.settings||{}};
     showLtSettings(LT_SEC_SEL);
     LT_NEED = (LT_SETS.word||{}).need_ok!==false; $("ltsNeed").checked=LT_NEED; loadLtPermits();
+    $("ltsShow").checked = (LT_SETS.word||{}).show_result===true;   // 결과 공개 SQL 전에는 칸이 없어 꺼진 것으로 보인다
   }catch(e){ console.warn(e); $("ltBank").innerHTML=`<span class="note">단어 은행을 불러오지 못했어요.</span>`; }
 }
 let LT_SETS={}, LT_SEC_SEL="word";
@@ -1348,8 +1351,13 @@ $("ltsSave").onclick=async()=>{
     await adminRpc("admin_lt_settings",{p_section:LT_SEC_SEL,p_total:v("ltsTotal"),p_minutes:v("ltsMin"),p_up:v("ltsUp"),p_down:v("ltsDown"),p_start:v("ltsStart"),p_window:v("ltsWin"),p_need_ok:$("ltsNeed").checked});
     LT_NEED=$("ltsNeed").checked; loadLtPermits();
     Object.assign(LT_SETS[LT_SEC_SEL]||(LT_SETS[LT_SEC_SEL]={}),{total:v("ltsTotal"),minutes:v("ltsMin"),up_n:v("ltsUp"),down_n:v("ltsDown"),start_level:v("ltsStart"),window_n:v("ltsWin")});
-    $("ltsMsg").style.color="var(--accent)"; $("ltsMsg").textContent="저장했어요. 새로 시작하는 테스트부터 적용됩니다.";
-  }catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="저장하지 못했어요 — 숫자 범위를 확인해 주세요."; }
+  }catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="저장하지 못했어요 — 숫자 범위를 확인해 주세요."; return; }
+  // 결과 공개는 따로 (20261220_2 SQL 이 있어야 한다)
+  try{
+    await adminRpc("admin_lt_show_result",{p_on:$("ltsShow").checked});
+    Object.values(LT_SETS).forEach(t=>t.show_result=$("ltsShow").checked);
+    $("ltsMsg").style.color="var(--accent)"; $("ltsMsg").textContent="저장했어요. 새로 시작하는 테스트부터 적용됩니다 (결과 보여 주기는 바로 적용).";
+  }catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="다른 설정은 저장했지만 '학생에게 결과 보여 주기'는 저장하지 못했어요 — 결과 공개 SQL(20261220_2)을 실행했는지 확인해 주세요."; }
 };
 $("ltSampleBtn").onclick=async()=>{
   const box=$("ltSample"); box.innerHTML=`<p class="note">만드는 중…</p>`;
