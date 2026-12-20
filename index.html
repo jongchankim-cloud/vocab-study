@@ -299,6 +299,14 @@
   .lt-psg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;
     font-family:Georgia,"Times New Roman",serif;font-size:16.5px;line-height:1.85;white-space:pre-line;word-break:break-word}
   .lt-rq u,.lt-psg u,.lt-given u{text-underline-offset:3px}
+  /* 지문: 문단마다 첫 줄 들여쓰기 · 양쪽 정렬 (모의고사 시험지처럼). 각주(*)는 오른쪽, 요약문은 상자 */
+  .lt-psg,.lt-given{text-align:justify;text-justify:inter-word}
+  .lt-psg p{margin:0;text-indent:1.2em}
+  .lt-psg p+p{margin-top:.5em}
+  .lt-psg p.fn{text-indent:0;text-align:right;font-size:14px;color:var(--ink-soft);font-family:inherit}
+  .lt-psg p.arrow{text-indent:0;text-align:center;color:var(--ink-soft)}
+  .lt-psg .sum{border:1.5px solid var(--ink);border-radius:8px;padding:10px 14px;margin-top:.5em}
+  .lt-psg .sum p{text-indent:0}
   #ltOpts.one{grid-template-columns:1fr}
   #ltOpts.one .opt{padding:13px 16px;font-size:15.5px}
   .lt-done{text-align:center;padding:26px 10px}
@@ -3205,6 +3213,20 @@ const ltNotStarted=s=>s&&["none","locked","waiting"].includes(s.status);
 // 지문 · 발문의 __밑줄__
 // (빈칸 문제의 ____ 처럼 밑줄 문자만 있는 것은 그대로 둔다)
 function ltMark(t){ return esc(t||"").replace(/__([^_](?:.*?[^_])?)__/g,"<u>$1</u>"); }
+// 지문을 문단(<p>)으로 — 빈 줄로 나뉜 덩어리마다 첫 줄 들여쓰기. '*' 로 시작하는 각주는 오른쪽,
+// '↓' 다음(요약문)은 상자에 넣는다
+function ltPassage(t){
+  const paras=String(t||"").replace(/\n(?=\([A-E]\)\s)/g,"\n\n")   // 순서 문제 (B) · (C) 도 새 문단
+    .split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  const out=[], tail=[]; let sum=null;
+  paras.forEach(x=>{
+    if(x==="↓"){ out.push(`<p class="arrow">↓</p>`); sum=[]; return; }
+    const fn=/^\*/.test(x), h=`<p${fn?' class="fn"':""}>${ltMark(x)}</p>`;
+    if(sum) (fn?tail:sum).push(h); else out.push(h);
+  });
+  if(sum&&sum.length) out.push(`<div class="sum">${sum.join("")}</div>`);
+  return out.concat(tail).join("");
+}
 
 /* 첫 화면 (영역 카드) — sec 가 있으면 그 영역으로 바로 */
 async function openLevelTest(sec){
@@ -3319,7 +3341,7 @@ function ltRender(v){
     $("ltRq").innerHTML=ltMark(it.question);
     $("ltGiven").classList.toggle("hidden",!it.given);
     $("ltGiven").innerHTML=it.given?ltMark(it.given):"";
-    $("ltPsg").innerHTML=ltMark(it.passage);
+    $("ltPsg").innerHTML=ltPassage(it.passage);
   }else{
     $("ltWord").textContent=v.q.word;
     $("ltLv").textContent=LT_LV_NAME[v.q.level]||"";            // 단어 옆 지금 단계 (예전 서버는 단계를 안 보내 비어 있다)
@@ -3357,9 +3379,12 @@ async function ltPick(i,btn){
   $("ltOpts").querySelectorAll(".opt").forEach(b=>b.disabled=true); $("ltIdk").disabled=true;
   if(btn) btn.classList.add("picked");
   try{
-    const seq=lt.v.q.seq;
+    const seq=lt.v.q.seq, before=lt.v;
     const v=await ltRpc("lt_answer",{p_sid:lt.v.sid,p_seq:seq,p_pick:i});
-    if(v&&v.last&&v.last.seq===seq) await ltShowMark(v.last);   // 단어: 맞았는지 잠깐 보여 준다
+    if(v&&v.last&&v.last.seq===seq){
+      await ltShowMark(v.last);                      // 단어: 맞았는지 잠깐 보여 준다
+      if(lt.v!==before){ lt.busy=false; return; }    // 그사이 시간이 다 돼 마침 화면으로 갔으면 그대로 둔다
+    }
     if(v) ltRender(v); else await openLevelTest();   // 선생님이 응시를 지웠거나 다시 응시로 바꿨을 때
   }catch(e){
     console.warn("레벨 테스트 답 저장 실패",e);
@@ -3397,6 +3422,8 @@ $("ltStart").onclick=async()=>{
 $("ltIntroBack").onclick=()=>openLevelTest();
 $("ltDoneHome").onclick=()=>openLevelTest();
 $("ltEnd").onclick=async()=>{
+  // 맞음/틀림을 보여 주는 동안 누르면 다음 문제가 뜬 뒤에 끝낸다
+  for(let k=0;lt.busy&&k<40;k++) await new Promise(r=>setTimeout(r,100));
   const v=lt.v; if(!v||v.status!=="active"||lt.busy) return;
   const left=v.total-v.n_done;
   if(!confirm(`아직 ${left}문제가 남았어요. 테스트를 끝낼까요?\n끝내면 다시 볼 수 없어요.`)) return;
