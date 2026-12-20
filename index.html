@@ -305,6 +305,7 @@
   .lt-psg p+p{margin-top:.5em}
   .lt-psg p.fn{text-indent:0;text-align:right;font-size:14px;color:var(--ink-soft);font-family:inherit}
   .lt-psg p.arrow{text-indent:0;text-align:center;color:var(--ink-soft)}
+  .lt-psg p.salut,.lt-psg p.sign{text-indent:0;text-align:left}   /* 편지 첫인사 · 끝인사(이름 줄 유지)는 들여쓰지 않는다 */
   .lt-psg .sum{border:1.5px solid var(--ink);border-radius:8px;padding:10px 14px;margin-top:.5em}
   .lt-psg .sum p{text-indent:0}
   #ltOpts.one{grid-template-columns:1fr}
@@ -3221,7 +3222,11 @@ function ltPassage(t){
   const out=[], tail=[]; let sum=null;
   paras.forEach(x=>{
     if(x==="↓"){ out.push(`<p class="arrow">↓</p>`); sum=[]; return; }
-    const fn=/^\*/.test(x), h=`<p${fn?' class="fn"':""}>${ltMark(x)}</p>`;
+    const fn=/^\*/.test(x);
+    const cls= fn ? "fn"
+      : /^(Dear|To)\s[^\n]{1,70}[,:]$/.test(x) ? "salut"
+      : /^(Sincerely|Yours\s+\w+|Very\s+\w+\s*\w*|Respectfully|(Best|Kind|Warm)\s+(regards|wishes)|Regards|Cordially),?\s*(\n|$)/i.test(x) ? "sign" : "";
+    const h=`<p${cls?` class="${cls}"`:""}>${ltMark(x)}</p>`;
     if(sum) (fn?tail:sum).push(h); else out.push(h);
   });
   if(sum&&sum.length) out.push(`<div class="sum">${sum.join("")}</div>`);
