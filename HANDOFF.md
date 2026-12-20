@@ -20,6 +20,12 @@
   만들어 파일로 준다**. 그 파일을 넣는 칸(관리 화면 🎯 오답 보기)과 표 `lt_distractors` 를 만들었다.
   GPT 에 줄 단어 목록(단어 · 단계 · 학생에게 보이는 정답 보기 · 원래 뜻 + 지시문)을 엑셀로 만들어 드렸다 (공개 저장소에는 안 넣음).
 - 단어 테스트: 답을 고르면 맞음/틀림(정답 초록 · 오답 빨강), 단어 오른쪽에 단계. 독해는 그대로(안 알려 줌).
+- **설정 저장이 운영에서 안 되던 원인**: Supabase 는 화면(PostgREST)에서 부른 함수 안이라도 WHERE 없는 UPDATE/DELETE 를
+  막는다(`authenticator` 역할의 `session_preload_libraries = supautils, safeupdate`). `admin_lt_settings` 의
+  `update lt_settings set need_ok = …` 가 걸렸다. 같은 이유로 `admin_lt_words_replace` · `admin_lt_reading_replace`
+  (엑셀 올리기)도 운영에서는 막혔을 것 — 단어 · 독해는 REST 로 직접 넣어서 드러나지 않았다. 모두 `where true` 를 붙였고
+  (원래 파일과 20261220 파일 둘 다), 로컬에 같은 규칙의 훅을 만들어 고치기 전 실패 · 고친 뒤 통과를 확인했다.
+  **앞으로 lt 함수에 UPDATE/DELETE 를 쓸 때 WHERE 를 꼭 붙일 것.** anon 의 statement_timeout 은 3초(관리자 창구도 anon 으로 돈다).
 - SQL `20261220_1_레벨테스트_오답보기_채점표시.sql` 을 운영에 아직 안 돌렸다. 화면은 SQL 전에도 깨지지 않는다
   (단계 · 맞음 표시가 안 나올 뿐, 오답 보기 칸은 "SQL 을 실행했는지 확인" 안내).
 - 로컬 확인 19항목(dtest.js): 파일 미리 보기 · 저장 · 앞 번호 떼기 · 한 칸 `/` 나누기 · 단어 하나 고치기 · 미리 보기 표시 ·

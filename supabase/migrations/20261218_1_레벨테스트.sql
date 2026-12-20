@@ -595,7 +595,7 @@ begin
          start_level = p_start, window_n = p_window, updated_at = now()
    where section = p_section;
   if not found then raise exception '없는 영역입니다: %', p_section; end if;
-  update public.lt_settings set need_ok = coalesce(p_need_ok, true);
+  update public.lt_settings set need_ok = coalesce(p_need_ok, true) where true;   -- 운영(Supabase)은 WHERE 없는 UPDATE/DELETE 를 막는다(safeupdate)
 end $$;
 
 -- 엑셀 올리기: 단어 은행을 통째로 바꾼다. p_rows = [{lv:1~6, w:단어, m:뜻}, …]
@@ -613,7 +613,7 @@ begin
                  or btrim(coalesce(r->>'m', '')) = '') then
     raise exception '레벨(1~6) · 단어 · 뜻이 빠진 줄이 있습니다.';
   end if;
-  delete from public.lt_words;
+  delete from public.lt_words where true;   -- WHERE 없으면 Supabase(safeupdate)가 막는다
   insert into public.lt_words(level, word, meaning)
   select (r->>'lv')::smallint, left(r->>'w', 200), left(r->>'m', 500)
     from jsonb_array_elements(p_rows) r;
@@ -638,7 +638,7 @@ begin
                  or exists (select 1 from jsonb_array_elements_text(r->'ch') c where btrim(c) = '')) then
     raise exception '단계(1~6) · 발문 · 지문 · 보기 · 정답이 빠졌거나 맞지 않는 줄이 있습니다.';
   end if;
-  delete from public.lt_reading;
+  delete from public.lt_reading where true;   -- WHERE 없으면 Supabase(safeupdate)가 막는다
   insert into public.lt_reading(level, source, qtype, question, given, passage, choices, answer)
   select (r->>'lv')::smallint, nullif(left(btrim(coalesce(r->>'src', '')), 200), ''),
          nullif(left(btrim(coalesce(r->>'type', '')), 50), ''), left(btrim(r->>'q'), 500),

@@ -3,6 +3,8 @@
 --     파일에 없는 단어 · 오답이 모자란 단어는 전처럼 같은 단계 단어 뜻에서 채운다.
 --  ② 단어 테스트: 답을 고르면 맞았는지(정답 보기)를 바로 보여 주고, 단어 옆에 지금 단계를 보여 준다.
 --     (독해는 지금처럼 알려 주지 않는다)
+--  ③ 관리 화면 [설정 저장] · 단어/독해 엑셀 올리기가 운영에서 막히던 것 고침 — Supabase 는 화면에서 부르는
+--     함수 안이라도 WHERE 없는 UPDATE/DELETE 를 막는다(safeupdate). 'where true' 를 붙였다.
 -- Supabase SQL Editor 에서 이 파일 전체를 한 번 실행한다. 여러 번 실행해도 된다.
 -- 20261218_1_레벨테스트.sql 을 먼저 실행한 DB 에만 쓴다.
 
@@ -259,7 +261,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v_n integer;
 begin
   perform private.admin_assert(p_token);
-  delete from public.lt_distractors;
+  delete from public.lt_distractors where true;   -- WHERE 없으면 Supabase(safeupdate)가 막는다
   get diagnostics v_n = row_count;
   return v_n;
 end $$;
@@ -300,6 +302,72 @@ begin
     'all_settings', coalesce((select jsonb_object_agg(section, to_jsonb(s)) from public.lt_settings s), '{}'),
     'distractors', (select count(*) from public.lt_distractors d
                      where d.wkey in (select private.lt_wkey(w.word) from public.lt_words w)));
+end $$;
+
+-- ---------- ③ WHERE 없는 UPDATE/DELETE 고침 (설정 저장 · 엑셀 올리기) ----------
+create or replace function public.admin_lt_settings(p_token text, p_section text, p_total integer, p_minutes integer,
+                                                    p_up integer, p_down integer, p_start integer,
+                                                    p_window integer, p_need_ok boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_assert(p_token);
+  if p_total not between 5 and 300 or p_minutes not between 1 and 120 or p_up not between 1 and 10
+     or p_down not between 1 and 10 or p_start not between 1 and 6 or p_window not between 1 and 300 then
+    raise exception '설정 값이 범위를 벗어났습니다.';
+  end if;
+  update public.lt_settings set total = p_total, minutes = p_minutes, up_n = p_up, down_n = p_down,
+         start_level = p_start, window_n = p_window, updated_at = now()
+   where section = p_section;
+  if not found then raise exception '없는 영역입니다: %', p_section; end if;
+  update public.lt_settings set need_ok = coalesce(p_need_ok, true) where true;   -- 운영(Supabase)은 WHERE 없는 UPDATE/DELETE 를 막는다(safeupdate)
+end $$;
+
+create or replace function public.admin_lt_words_replace(p_token text, p_rows jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare v_n integer;
+begin
+  perform private.admin_assert(p_token);
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) < 50 then
+    raise exception '단어가 너무 적습니다 (50개 이상).';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_rows) r
+              where (r->>'lv') !~ '^[1-6]$' or btrim(coalesce(r->>'w', '')) = ''
+                 or btrim(coalesce(r->>'m', '')) = '') then
+    raise exception '레벨(1~6) · 단어 · 뜻이 빠진 줄이 있습니다.';
+  end if;
+  delete from public.lt_words where true;   -- WHERE 없으면 Supabase(safeupdate)가 막는다
+  insert into public.lt_words(level, word, meaning)
+  select (r->>'lv')::smallint, left(r->>'w', 200), left(r->>'m', 500)
+    from jsonb_array_elements(p_rows) r;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+create or replace function public.admin_lt_reading_replace(p_token text, p_rows jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare v_n integer;
+begin
+  perform private.admin_assert(p_token);
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) < 1 then
+    raise exception '문제가 없습니다.';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_rows) r
+              where (r->>'lv') !~ '^[1-6]$' or btrim(coalesce(r->>'q', '')) = '' or btrim(coalesce(r->>'p', '')) = ''
+                 or jsonb_typeof(r->'ch') <> 'array' or jsonb_array_length(r->'ch') not between 2 and 5
+                 or (r->>'ans') !~ '^[1-5]$' or (r->>'ans')::integer > jsonb_array_length(r->'ch')
+                 or exists (select 1 from jsonb_array_elements_text(r->'ch') c where btrim(c) = '')) then
+    raise exception '단계(1~6) · 발문 · 지문 · 보기 · 정답이 빠졌거나 맞지 않는 줄이 있습니다.';
+  end if;
+  delete from public.lt_reading where true;   -- WHERE 없으면 Supabase(safeupdate)가 막는다
+  insert into public.lt_reading(level, source, qtype, question, given, passage, choices, answer)
+  select (r->>'lv')::smallint, nullif(left(btrim(coalesce(r->>'src', '')), 200), ''),
+         nullif(left(btrim(coalesce(r->>'type', '')), 50), ''), left(btrim(r->>'q'), 500),
+         nullif(left(btrim(coalesce(r->>'given', '')), 4000), ''), left(r->>'p', 8000),
+         array(select left(btrim(c), 500) from jsonb_array_elements_text(r->'ch') c),
+         (r->>'ans')::smallint
+    from jsonb_array_elements(p_rows) r;
+  get diagnostics v_n = row_count;
+  return v_n;
 end $$;
 
 -- ---------- 권한 ----------
