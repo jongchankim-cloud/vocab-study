@@ -789,7 +789,7 @@ const STRICT_ROSTER = false;
    (실제로 즐겨찾기 버튼이 그렇게 안 보인 적이 있다). 그래서
    1) 화면 아래에 버전을 항상 보여 주고
    2) 접속할 때 서버의 최신 버전을 캐시 없이 확인해서, 다르면 새로고침을 권한다. */
-const APP_VER = "2026-12-21-1";
+const APP_VER = "2026-12-21-2";
 document.addEventListener("DOMContentLoaded", ()=>{
   const t=document.getElementById("verTag"); if(t) t.textContent="v"+APP_VER;
   if(location.protocol!=="http:" && location.protocol!=="https:") return;  // 파일로 열면 검사 불가
@@ -3194,13 +3194,12 @@ const LT_SEC={
       "맞히면 점점 어려운 단어가, 틀리면 쉬운 단어가 나와요. 어려워져도 당황하지 마세요.",
       "모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요.",
       "<b>pupil(학생x)</b>처럼 단어 옆에 <b>(…x)</b>가 있으면, 그 뜻 말고 <b>다른 뜻</b>을 고르세요.",
-      "답을 고르면 맞았는지 바로 보여 주고 다음 문제로 넘어가요. 단어 옆에는 지금 단계가 보여요. 앞 문제로 돌아갈 수 없어요."]},
+      "단어 옆에는 지금 단계가 보여요."]},
   reading:{name:"독해", title:"독해 레벨 테스트",
     meta:v=>`모의고사 ${v.total}문항 · ${v.minutes}분 · 5지선다`,
     rules:v=>[`모의고사 문제 <b>${v.total}</b>개 · <b>${v.minutes}</b>분 · 5지선다`,
       "맞히면 점점 어려운 지문이, 틀리면 쉬운 지문이 나와요. 어려워져도 당황하지 마세요.",
-      "모르는 문제는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요.",
-      "맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요."]}
+      "모르는 문제는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요. 그래야 정확한 단계가 나와요."]}
 };
 const LT_LV_NAME=["","고1 하","고1 상","고2 하","고2 상","고3 하","고3 상"];
 // 고정 시험지(모두 같은 문제): 예비고1 단어 등. 서버가 준 label 을 이름으로 쓴다
@@ -3208,8 +3207,7 @@ LT_SEC.pre1={name:"단어", title:"단어 테스트", fixed:true,
   meta:v=>`${v.total}문항 · ${v.minutes}분 · 보기 ${v.n_choices||8}개 중에서 뜻 고르기`,
   rules:v=>[`문제 <b>${v.total}</b>개 · <b>${v.minutes}</b>분 · 보기 <b>${v.n_choices||8}</b>개 중에서 알맞은 뜻 고르기`,
     "단어와 숙어가 섞여 있어요. 쉬운 문제부터 점점 어려워져요.",
-    "모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요.",
-    "맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요."]};
+    "모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요."]};
 function ltSecOf(s){ return LT_SEC[s.section] || (s.fixed ? Object.assign({}, LT_SEC.pre1, {name:s.label||"단어"}) : {name:s.section, meta:()=>""}); }
 // 학생 결과 카드: 최종 단계 · 맞힌 문제 · 걸린 시간 · 단계별 정답률 (문항별 정답은 서버가 보내지 않는다)
 function ltResultHtml(r){
@@ -3366,7 +3364,11 @@ function ltRender(v){
     if(v.status!=="none"){ openLevelTest(); return; }          // 허락이 필요하면 첫 화면(요청 상자)으로
     ltStopClock(); ltPane("ltIntro"); setGoUrl("leveltest",lt.sec); window.scrollTo(0,0);
     $("ltIntroTitle").textContent=m.title;
-    $("ltRules").innerHTML=[...m.rules(v),...LT_COMMON,...(v.show_result?["다 풀면 <b>내 레벨과 맞힌 문제 수</b>를 바로 볼 수 있어요."]:[])].map(x=>`<li>${x}</li>`).join("");
+    // 맞음/틀림 표시는 영역 설정(show_mark)을 따른다 — 예전 서버는 값이 없어 단어만 켬
+    const mark = v.show_mark!=null ? v.show_mark : lt.sec==="word";
+    const markLine = mark ? "답을 고르면 맞았는지 바로 보여 주고 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요."
+                          : "맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요.";
+    $("ltRules").innerHTML=[...m.rules(v),markLine,...LT_COMMON,...(v.show_result?["다 풀면 <b>내 레벨과 맞힌 문제 수</b>를 바로 볼 수 있어요."]:[])].map(x=>`<li>${x}</li>`).join("");
     $("ltStart").disabled=false; $("ltStartNote").textContent="";
     return;
   }
