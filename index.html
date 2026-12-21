@@ -789,7 +789,7 @@ const STRICT_ROSTER = false;
    (실제로 즐겨찾기 버튼이 그렇게 안 보인 적이 있다). 그래서
    1) 화면 아래에 버전을 항상 보여 주고
    2) 접속할 때 서버의 최신 버전을 캐시 없이 확인해서, 다르면 새로고침을 권한다. */
-const APP_VER = "2026-12-20-2";
+const APP_VER = "2026-12-21-1";
 document.addEventListener("DOMContentLoaded", ()=>{
   const t=document.getElementById("verTag"); if(t) t.textContent="v"+APP_VER;
   if(location.protocol!=="http:" && location.protocol!=="https:") return;  // 파일로 열면 검사 불가
@@ -2651,6 +2651,8 @@ async function doLogin(){
 async function enterApp(data,key,name,btn){
   student.key=key;   // null 이면 그 접속의 기록은 저장되지 않는다
   student.name=(data&&data.student&&data.student.name)||name;
+  // 성적 사이트 반 이름 — 고정 시험지(예: 신일고1 → 예비고1 단어)를 볼 반인지 서버가 판단한다
+  student.cls=(data&&data.student&&data.student.classes&&data.student.classes.name)||null;
 
   await loadProgress();   // pull this student's data from Supabase
 
@@ -3201,15 +3203,26 @@ const LT_SEC={
       "맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요."]}
 };
 const LT_LV_NAME=["","고1 하","고1 상","고2 하","고2 상","고3 하","고3 상"];
+// 고정 시험지(모두 같은 문제): 예비고1 단어 등. 서버가 준 label 을 이름으로 쓴다
+LT_SEC.pre1={name:"단어", title:"단어 테스트", fixed:true,
+  meta:v=>`${v.total}문항 · ${v.minutes}분 · 보기 ${v.n_choices||8}개 중에서 뜻 고르기`,
+  rules:v=>[`문제 <b>${v.total}</b>개 · <b>${v.minutes}</b>분 · 보기 <b>${v.n_choices||8}</b>개 중에서 알맞은 뜻 고르기`,
+    "단어와 숙어가 섞여 있어요. 쉬운 문제부터 점점 어려워져요.",
+    "모르는 단어는 찍지 말고 <b>[잘 모르겠어요]</b>를 눌러 주세요.",
+    "맞았는지는 알려 주지 않고 바로 다음 문제로 넘어가요. 앞 문제로 돌아갈 수 없어요."]};
+function ltSecOf(s){ return LT_SEC[s.section] || (s.fixed ? Object.assign({}, LT_SEC.pre1, {name:s.label||"단어"}) : {name:s.section, meta:()=>""}); }
 // 학생 결과 카드: 최종 단계 · 맞힌 문제 · 걸린 시간 · 단계별 정답률 (문항별 정답은 서버가 보내지 않는다)
 function ltResultHtml(r){
   const lv=r.final_level, pct=r.n_done?Math.round(r.n_ok/r.n_done*100):0, sec=+r.seconds||0;
   const per=(r.per_level||[]).filter(x=>x.n>0);
-  return `<div class="lv">${lv?`${lv}단계 · ${LT_LV_NAME[lv]||""}`:"–"}</div>
-    <div class="lv-s">내 레벨${r.avg_last!=null?` (마지막 문제들의 평균 단계 ${Number(r.avg_last).toFixed(1)})`:""}</div>
+  const head = r.fixed
+    ? `<div class="lv">${r.n_ok}점 <span style="font-size:18px;color:var(--ink-soft)">/ ${r.total}</span></div><div class="lv-s">맞힌 문제 수 (${r.total}문제 중)</div>`
+    : `<div class="lv">${lv?`${lv}단계 · ${LT_LV_NAME[lv]||""}`:"–"}</div>
+    <div class="lv-s">내 레벨${r.avg_last!=null?` (마지막 문제들의 평균 단계 ${Number(r.avg_last).toFixed(1)})`:""}</div>`;
+  return `${head}
     <div class="nums"><div><b>${r.n_ok} / ${r.n_done}</b><span>맞힌 문제 (${pct}%)</span></div>
       <div><b>${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}</b><span>걸린 시간${r.timed_out?" · 시간 종료":""}</span></div></div>
-    ${per.length?`<div class="pl-t">단계별로 맞힌 비율</div><div class="pl">${per.map(x=>{ const p=Math.round(x.ok/x.n*100);
+    ${per.length?`<div class="pl-t">${r.fixed?"난이도별로 맞힌 비율 (보카시퀀스 단계 기준)":"단계별로 맞힌 비율"}</div><div class="pl">${per.map(x=>{ const p=Math.round(x.ok/x.n*100);
       return `<span>${LT_LV_NAME[x.level]||x.level}</span><div class="bar"><i style="width:${p}%"></i></div><span class="r">${x.ok}/${x.n}</span>`; }).join("")}</div>`:""}`;
 }
 const LT_COMMON=[
@@ -3221,6 +3234,11 @@ async function ltRpc(fn,args){
   const {data,error}=await sb.rpc(fn,{p_key:student.key,...args});
   if(error) throw error;
   return data;
+}
+// 첫 화면 · 요청: 반 이름을 같이 보낸다. 고정 시험지 SQL(20261221_1) 전이면 반 없이 한 번 더
+async function ltHomeRpc(fn){
+  try{ return await ltRpc(fn,{p_class:student.cls||null}); }
+  catch(e){ if(e&&(e.code==="PGRST202"||/p_class/.test(e.message||""))) return await ltRpc(fn,{}); throw e; }
 }
 /* 레벨 테스트 SQL(supabase/migrations/20261218_1_레벨테스트.sql)이 아직 DB 에 없으면 탭을 숨긴다.
    선생님이 SQL 을 실행하면 다음 입장부터 저절로 보인다. (확인을 못 하면 — 인터넷 등 — 그냥 보인다) */
@@ -3268,7 +3286,7 @@ async function openLevelTest(sec){
     return;
   }
   try{
-    const h=await ltRpc("lt_home",{});
+    const h=await ltHomeRpc("lt_home");
     if(!h){ ltMsg("입장 정보를 확인하지 못했어요. 로그아웃한 뒤 다시 들어와 주세요."); return; }
     const s=sec&&(h.sections||[]).find(x=>x.section===sec&&x.status!=="nowords"&&x.status!=="closed");
     if(s&&!(ltNotStarted(s)&&h.permit!=="none")){ lt.home=h; ltRender(s); }
@@ -3302,12 +3320,15 @@ function ltRenderHome(h){
     $("ltSecs").innerHTML=`<div class="panel"><p class="psg-empty">레벨 테스트가 아직 준비되지 않았어요. 선생님께 말씀해 주세요.</p></div>`;
   }else{
     $("ltSecs").innerHTML=secs.map(s=>{
-      const m=LT_SEC[s.section]||{name:s.section,meta:()=>""};
+      const m=ltSecOf(s);
       let chip="", meta=ltNotStarted(s)?m.meta(s):"", go="";
       if(s.status==="done"){
         chip=`<span class="lt-chip done">마침 ✓</span>`;
         const r=s.result;
-        if(r&&r.final_level){
+        if(r&&r.fixed){
+          meta=`결과 <b>${r.n_ok}점</b> / ${r.total}`;
+          go=`<button class="lt-go" data-sec="${s.section}">결과 보기</button>`;
+        }else if(r&&r.final_level){
           meta=`결과 <b>${r.final_level}단계 · ${LT_LV_NAME[r.final_level]||""}</b> · 맞힌 문제 ${r.n_ok} / ${r.n_done}`;
           go=`<button class="lt-go" data-sec="${s.section}">결과 보기</button>`;
         }else{ meta=`${s.n_done} / ${s.total} 문제를 풀었어요`; go=`<button class="lt-go" disabled>마침</button>`; }
@@ -3329,7 +3350,7 @@ function ltStartPoll(){
   if(lt.poll) return;
   lt.poll=setInterval(async()=>{
     if(curScreen!=="lt"||!lt.home||lt.home.permit!=="waiting"||$("ltHome").classList.contains("hidden")){ ltStopPoll(); return; }
-    try{ const h=await ltRpc("lt_home",{}); if(h&&h.permit!=="waiting") ltRenderHome(h); }catch(e){}
+    try{ const h=await ltHomeRpc("lt_home"); if(h&&h.permit!=="waiting") ltRenderHome(h); }catch(e){}
   },4000);
 }
 function ltStopPoll(){ if(lt.poll){ clearInterval(lt.poll); lt.poll=null; } }
@@ -3339,7 +3360,7 @@ function ltRender(v){
   lt.v=v;
   if(!v){ ltMsg("입장 정보를 확인하지 못했어요. 로그아웃한 뒤 다시 들어와 주세요."); return; }
   lt.sec=v.section||lt.sec||"word";
-  const m=LT_SEC[lt.sec]||LT_SEC.word;
+  const m=LT_SEC[lt.sec]||(v&&v.fixed?LT_SEC.pre1:LT_SEC.word);
   ltStopPoll();
   if(ltNotStarted(v)){
     if(v.status!=="none"){ openLevelTest(); return; }          // 허락이 필요하면 첫 화면(요청 상자)으로
@@ -3358,7 +3379,7 @@ function ltRender(v){
     $("ltDoneMsg").innerHTML= res ? `수고했어요! 이 결과로 선생님이 반을 정해 주실 거예요.`
       : `${v.n_done} / ${v.total} 문제를 풀었어요. 수고했어요!<br>결과는 선생님이 알려 주실 거예요.`;
     $("ltNext").classList.add("hidden");
-    ltRpc("lt_home",{}).then(h=>{                                 // 아직 안 본 영역이 있으면 [다음: …]
+    ltHomeRpc("lt_home").then(h=>{                                // 아직 안 본 영역이 있으면 [다음: …]
       lt.home=h;
       const nx=((h&&h.sections)||[]).find(s=>s.status==="active"||(ltNotStarted(s)&&h.permit==="none"));
       if(!nx||curScreen!=="lt"||$("ltDone").classList.contains("hidden")) return;
@@ -3449,7 +3470,7 @@ function ltShowMark(last){
 $("ltIdk").onclick=()=>ltPick(-1,null);
 $("ltReq").onclick=async()=>{
   const b=$("ltReq"); b.disabled=true;
-  try{ const h=await ltRpc("lt_request",{}); if(h) ltRenderHome(h); else openLevelTest(); }
+  try{ const h=await ltHomeRpc("lt_request"); if(h) ltRenderHome(h); else openLevelTest(); }
   catch(e){ console.warn(e); b.disabled=false; $("ltPermitText").innerHTML="<span style='color:var(--wrong)'>보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.</span>"; }
 };
 $("ltStart").onclick=async()=>{
