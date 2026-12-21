@@ -20,6 +20,7 @@
 - SQL `20261221_2_레벨테스트_맞음표시.sql`: `lt_settings.show_mark`(비어 있을 때만 단어 · 예비고1 켬, 독해 끔 — 다시 돌려도 선생님 값 유지),
   `lt_view` 안내 상태에 show_mark, `lt_answer` 는 show_mark 켜진 영역이면 last, `admin_lt_show_mark`.
 - 화면: 학생 안내 문구가 show_mark 를 따름(예전 서버면 단어만 켬), 관리 화면 설정 탭마다 체크.
+- 12-21 선생님 요청으로 운영 독해도 켬(REST PATCH) → 지금 단어 · 예비고1 단어 · 독해 모두 맞음/틀림 표시.
 - 로컬 확인 ftest 21 · e2e 72 · dtest 19 · rtest 15 · restest 12 통과.
 
 ## 고정 시험지 — 신일고1(예비고1) 단어 (2026-12-21) — 운영 반영 (SQL 실행 · 문항 100개 REST · main 머지 96fabdf)
