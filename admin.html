@@ -449,6 +449,8 @@
         <div class="form-group"><label>최종 단계 = 최근 몇 문항의 평균</label><input type="number" id="ltsWin" min="1" max="300"></div>
       </div>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
+        <input type="checkbox" id="ltsMark"> <b>문제마다 맞음/틀림 보여 주기</b> <span style="color:var(--ink-soft)" id="ltsMarkSec">(이 영역만)</span></label>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
         <input type="checkbox" id="ltsNeed"> <b>선생님이 허락한 학생만 시작할 수 있게</b> <span style="color:var(--ink-soft)">(단어 · 독해 공통 · 끄면 누구나 바로 시작)</span></label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin:0 0 14px;color:var(--ink);font-size:14px">
         <input type="checkbox" id="ltsShow"> <b>학생에게 결과 보여 주기</b> <span style="color:var(--ink-soft)">(단어 · 독해 공통 · 최종 단계 · 맞힌 수 · 단계별 정답률 — 문항별 정답은 안 보임)</span></label>
@@ -1367,6 +1369,8 @@ function showLtSettings(sec){
   const st=LT_SETS[sec]||{};
   $("ltsTotal").value=st.total??""; $("ltsMin").value=st.minutes??""; $("ltsUp").value=st.up_n??"";
   $("ltsDown").value=st.down_n??""; $("ltsStart").value=st.start_level??""; $("ltsWin").value=st.window_n??"";
+  $("ltsMark").checked = st.show_mark!=null ? !!st.show_mark : sec!=="reading";
+  $("ltsMarkSec").textContent=`(${SEC_NAME[sec]||sec} 영역만 · 답을 고르면 정답 초록 · 고른 오답 빨강)`;
   $("ltsMsg").textContent="";
 }
 $("ltsSec").querySelectorAll("button").forEach(b=>b.onclick=()=>showLtSettings(b.dataset.sec));
@@ -1377,6 +1381,10 @@ $("ltsSave").onclick=async()=>{
     LT_NEED=$("ltsNeed").checked; loadLtPermits();
     Object.assign(LT_SETS[LT_SEC_SEL]||(LT_SETS[LT_SEC_SEL]={}),{total:v("ltsTotal"),minutes:v("ltsMin"),up_n:v("ltsUp"),down_n:v("ltsDown"),start_level:v("ltsStart"),window_n:v("ltsWin")});
   }catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="저장하지 못했어요 — 숫자 범위를 확인해 주세요."; return; }
+  // 맞음/틀림 표시는 영역마다 (20261221_2 SQL 이 있어야 한다)
+  try{ await adminRpc("admin_lt_show_mark",{p_section:LT_SEC_SEL,p_on:$("ltsMark").checked});
+    (LT_SETS[LT_SEC_SEL]||(LT_SETS[LT_SEC_SEL]={})).show_mark=$("ltsMark").checked; }
+  catch(e){ $("ltsMsg").style.color="var(--wrong)"; $("ltsMsg").textContent="다른 설정은 저장했지만 '문제마다 맞음/틀림 보여 주기'는 저장하지 못했어요 — 맞음 표시 SQL(20261221_2)을 실행했는지 확인해 주세요."; return; }
   // 결과 공개는 따로 (20261220_2 SQL 이 있어야 한다)
   try{
     await adminRpc("admin_lt_show_result",{p_on:$("ltsShow").checked});
