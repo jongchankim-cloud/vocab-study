@@ -326,6 +326,23 @@
   .lt-res .pl .bar i{display:block;height:100%;background:var(--accent-ink);border-radius:99px}
   .lt-res .pl .r{text-align:right;color:var(--ink-soft);font-variant-numeric:tabular-nums}
   .lt-res .pl-t{font-size:13px;font-weight:700;color:var(--ink-soft);margin:4px 0 8px}
+  /* 문항별 결과 */
+  #ltReview{text-align:left;margin-top:16px}
+  #ltReview .rv-sum{font-size:13.5px;color:var(--ink-soft);margin-bottom:8px}
+  #ltReview details{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}
+  #ltReview summary{cursor:pointer;padding:11px 14px;font-size:14.5px;display:flex;gap:8px;align-items:baseline;list-style:none}
+  #ltReview summary::-webkit-details-marker{display:none}
+  #ltReview .rv-n{font-weight:800;min-width:34px}
+  #ltReview .rv-m{font-weight:800;min-width:20px}
+  #ltReview .rv-m.ok{color:#1e7e46}
+  #ltReview .rv-m.no{color:var(--wrong)}
+  #ltReview .rv-t{flex:1;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #ltReview .rv-b{padding:0 14px 14px}
+  #ltReview .rv-b .lt-psg,#ltReview .rv-b .lt-given{font-size:15px}
+  #ltReview .rv-o{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:6px;font-size:14.5px;line-height:1.5}
+  #ltReview .rv-o.ok{border-color:var(--green);background:var(--green-light);color:#1e7e46;font-weight:700}
+  #ltReview .rv-o.no{border-color:var(--wrong);background:var(--wrong-soft);color:var(--wrong)}
+  #ltReview .rv-o small{font-weight:700;margin-left:6px}
 
   /* ---------- 지문 공부 ---------- */
   .psg-empty{font-size:14px;color:var(--ink-soft);line-height:1.7;text-align:center;padding:24px 8px}
@@ -751,6 +768,8 @@
         <h1 class="title" style="font-size:24px" id="ltDoneTitle"></h1>
         <div class="lt-res hidden" id="ltResult"></div>
         <p id="ltDoneMsg"></p>
+        <button class="lt-go hidden" id="ltReviewBtn" style="margin-top:14px;background:var(--card);color:var(--accent-ink);border:1.5px solid var(--accent-ink)">문항별로 보기</button>
+        <div id="ltReview" class="hidden"></div>
         <button class="lt-go hidden" id="ltNext" style="margin-top:18px"></button>
         <button class="lt-end" id="ltDoneHome">레벨 테스트 첫 화면으로</button>
       </div>
@@ -789,7 +808,7 @@ const STRICT_ROSTER = false;
    (실제로 즐겨찾기 버튼이 그렇게 안 보인 적이 있다). 그래서
    1) 화면 아래에 버전을 항상 보여 주고
    2) 접속할 때 서버의 최신 버전을 캐시 없이 확인해서, 다르면 새로고침을 권한다. */
-const APP_VER = "2026-12-21-2";
+const APP_VER = "2026-12-21-3";
 document.addEventListener("DOMContentLoaded", ()=>{
   const t=document.getElementById("verTag"); if(t) t.textContent="v"+APP_VER;
   if(location.protocol!=="http:" && location.protocol!=="https:") return;  // 파일로 열면 검사 불가
@@ -3376,6 +3395,9 @@ function ltRender(v){
     ltStopClock(); ltPane("ltDone"); setGoUrl("leveltest"); window.scrollTo(0,0);
     $("ltDoneTitle").textContent=`${m.title}를 마쳤어요`;
     const res=v.result;
+    $("ltReview").classList.add("hidden"); $("ltReview").innerHTML="";
+    $("ltReviewBtn").classList.toggle("hidden",!v.review);   // 문항별 결과 공개가 켜진 영역만
+    $("ltReviewBtn").textContent="문항별로 보기";
     $("ltResult").classList.toggle("hidden",!res);
     $("ltResult").innerHTML=res?ltResultHtml(res):"";
     $("ltDoneMsg").innerHTML= res ? `수고했어요! 이 결과로 선생님이 반을 정해 주실 거예요.`
@@ -3469,6 +3491,34 @@ function ltShowMark(last){
   n.textContent= last.correct ? "✓ 맞았어요!" : (last.picked<0 ? "정답은 초록색 보기예요." : "✗ 틀렸어요 — 정답은 초록색 보기예요.");
   return new Promise(ok=>setTimeout(ok,last.correct?600:1200));
 }
+// 문항별 결과: 문제마다 내 답 · 정답 (독해는 발문 · 주어진 글 · 지문까지)
+function ltReviewHtml(list){
+  const nOk=list.filter(x=>x.correct).length;
+  return `<div class="rv-sum">맞힌 문제 <b>${nOk}</b> / ${list.length} · 문제를 누르면 내 답과 정답이 보여요.</div>`+list.map(x=>{
+    const it=x.item, rd=!!it;
+    const mark=x.correct?`<span class="rv-m ok">O</span>`:`<span class="rv-m no">X</span>`;
+    const title=rd?ltMark(it.question||""):esc(x.word||"");
+    const opts=(x.opts||[]).map((o,i)=>{
+      const lab=rd?(String(o).trim()===LT_NUM[i]?LT_NUM[i]:`${LT_NUM[i]}  ${esc(o)}`):esc(o);
+      const cls=i===x.ok?"ok":(i===x.picked?"no":"");
+      const tag=i===x.ok?(i===x.picked?"<small>내 답 · 정답</small>":"<small>정답</small>"):(i===x.picked?"<small>내 답</small>":"");
+      return `<div class="rv-o ${cls}">${lab}${tag}</div>`; }).join("");
+    const idk=x.picked<0?`<div class="rv-o no">잘 모르겠어요<small>내 답</small></div>`:"";
+    const body=rd?`${it.given?`<div class="lt-given">${ltMark(it.given)}</div>`:""}<div class="lt-psg">${ltPassage(it.passage)}</div>`:"";
+    return `<details><summary><span class="rv-n">${x.seq}번</span>${mark}<span class="rv-t">${title}</span></summary><div class="rv-b">${body}${idk}${opts}</div></details>`;
+  }).join("");
+}
+$("ltReviewBtn").onclick=async()=>{
+  const box=$("ltReview"), b=$("ltReviewBtn");
+  if(!box.classList.contains("hidden")){ box.classList.add("hidden"); b.textContent="문항별로 보기"; return; }
+  b.disabled=true;
+  try{
+    const list=await ltRpc("lt_review",{p_section:lt.sec});
+    box.innerHTML=Array.isArray(list)&&list.length?ltReviewHtml(list):`<p class="note">볼 수 있는 문항이 없어요.</p>`;
+    box.classList.remove("hidden"); b.textContent="문항별 결과 접기";
+  }catch(e){ console.warn(e); box.innerHTML=`<p class="note">불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요.</p>`; box.classList.remove("hidden"); }
+  b.disabled=false;
+};
 $("ltIdk").onclick=()=>ltPick(-1,null);
 $("ltReq").onclick=async()=>{
   const b=$("ltReq"); b.disabled=true;
