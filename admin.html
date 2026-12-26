@@ -1151,7 +1151,8 @@ function ltStatus(r){
 }
 async function openLt(){
   show("lt");
-  $("ltLink").textContent=new URL("./?go=leveltest",location.href).href;
+  // 레벨 테스트 전용 주소(leveltest.html) — 카카오톡 미리보기 제목이 '… · 레벨 테스트'로 뜬다. 열면 ./?go=leveltest 로 넘어간다
+  $("ltLink").textContent=new URL("./leveltest.html",location.href).href;
   if(!$("ltSampleLv").options.length){
     $("ltSampleLv").innerHTML=[1,2,3,4,5,6].map(l=>`<option value="${l}">${lvText(l)}</option>`).join("");
     $("ltRSampleLv").innerHTML=$("ltSampleLv").innerHTML;

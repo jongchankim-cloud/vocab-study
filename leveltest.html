@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 레벨 테스트 전용 주소 (2026-12-23). 카카오톡 링크 미리보기는 페이지의 스크립트를 돌리지 않고 이 태그만 읽으므로,
+     단어 사이트 첫 페이지(?go=leveltest)와 따로 둬야 제목에 '레벨 테스트'가 보인다. 열면 곧바로 ./?go=leveltest 로 넘어간다
+     (&g=word|reading 등 붙인 값은 그대로 넘긴다). meta refresh는 쓰지 않는다 — 미리보기 수집기가 따라가면 '단어 공부' 제목을 읽는다 -->
+<title>김종찬 영어 연구소 · 레벨 테스트</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="김종찬 영어 연구소">
+<meta property="og:title" content="김종찬 영어 연구소 · 레벨 테스트">
+<script>
+  (function () {
+    var p = new URLSearchParams(location.search);
+    p.set("go", "leveltest");
+    location.replace("./?" + p.toString() + location.hash);
+  })();
+</script>
+</head>
+<body style="font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:60px 20px;color:#5a6b7b">
+  레벨 테스트로 이동 중입니다…<br><br>
+  자동으로 넘어가지 않으면 <a href="./?go=leveltest">여기</a>를 눌러 주세요.
+</body>
+</html>
