@@ -3559,6 +3559,7 @@ function setTab(name){
   $("tabGrammar").classList.toggle("active", name==="grammar");
   $("tabLevel").classList.toggle("active", name==="level");
   $("pageName").textContent = {passage:"지문 공부", grammar:"어법 공부", level:"레벨 테스트"}[name] || "단어 공부";   // 헤더 제목도 탭에 맞춘다
+  document.title = "김종찬 영어 연구소 · " + $("pageName").textContent;   // 브라우저 탭 제목도
 }
 $("tabVocab").onclick=()=>{ if(student.name){ setTab("vocab"); show("home"); } };
 $("tabPassage").onclick=()=>{ if(student.name){ setTab("passage"); openPassageHome(); } };
@@ -3587,6 +3588,7 @@ async function initSession(){
 // 레벨 테스트 주소(?go=leveltest)로 들어온 학생은 아직 등록 전일 수 있어 입장 화면 문구를 바꾼다
 if(new URLSearchParams(location.search).get("go")==="leveltest"){
   $("pageName").textContent="레벨 테스트";
+  document.title="김종찬 영어 연구소 · 레벨 테스트";
   document.querySelector("#screen-login h1.title").textContent="레벨 테스트 입장";
   document.querySelector("#screen-login .subtitle").innerHTML="선생님께 알려 드린 <b>이름</b>과 <b>PIN</b>(학부모님 연락처 뒷 4자리)으로 입장하세요.";
   document.querySelector("#screen-login .login-fine").innerHTML="입장이 안 되면 선생님께 말씀해 주세요.";
