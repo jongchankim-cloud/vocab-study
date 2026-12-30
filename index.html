@@ -2672,6 +2672,8 @@ async function doLogin(){
 }
 
 async function enterApp(data,key,name,btn){
+  // 예비 학생(성적 사이트 '예비 학생' 명단, 등록 전)은 레벨 테스트만 볼 수 있다 — 다른 탭은 숨긴다 (2026-12-30)
+  const prospect=!!(data&&data.prospect);
   student.key=key;   // null 이면 그 접속의 기록은 저장되지 않는다
   student.name=(data&&data.student&&data.student.name)||name;
   // 성적 사이트 반 이름 — 고정 시험지(예: 신일고1 → 예비고1 단어)를 볼 반인지 서버가 판단한다
@@ -2688,7 +2690,9 @@ async function enterApp(data,key,name,btn){
   if(btn){ btn.disabled=false; btn.textContent="입장하기"; }
   buildHome();
   $("tabNav").classList.add("show");   // 입장한 뒤에만 탭을 보인다
+  document.querySelectorAll("#tabNav .tab-btn").forEach(b=>{ if(b.id!=="tabLevel") b.classList.toggle("hidden",prospect); });
   ltProbe();                           // 레벨 테스트 SQL 이 DB 에 있을 때만 [레벨 테스트] 탭을 보인다
+  if(prospect){ setTab("level"); openLevelTest(new URLSearchParams(location.search).get("g")); return; }
   setTab("vocab");
   // 점수 사이트의 [📜 지문 공부] 탭에서 왔거나 지문 화면에서 새로고침했으면 (?go=passage&g=시험&p=지문)
   // 그 자리로 돌아간다
